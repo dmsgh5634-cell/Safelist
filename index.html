@@ -327,6 +327,11 @@
     font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 0;
   }
   .nav-btn .nav-icon { font-size: 17px; line-height: 1; }
+  /* 소화전 아이콘: 이모지 대신 직접 그린 빨간 인라인 SVG */
+  .hyd-svg { display: block; fill: currentColor; }
+  .nav-icon.hyd { color: #dc2626; opacity: 0.62; }
+  .nav-btn.active .nav-icon.hyd { opacity: 1; }
+  .nav-icon.hyd .hyd-svg { width: 18px; height: 18px; }
   .nav-btn.active { color: #b91c1c; }
   .nav-btn .dot {
     font-size: 9px; font-weight: 800; background: var(--danger); color: #fff;
@@ -579,6 +584,9 @@
 
   /* ---------- 소화전 고장 탭 ---------- */
   .fault-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  /* 고장 탭 헤더 */
+  .fault-head { display: flex; align-items: center; gap: 6px; margin: 2px 0 9px; font-size: 13px; font-weight: 800; color: #334155; }
+  .fault-head .hyd-svg { width: 19px; height: 19px; color: #dc2626; }
   .fault-stat {
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 8px; text-align: center;
@@ -647,6 +655,9 @@
   .fx-foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
   .log-act.hyd { background: #fff1f2; color: #9f1239; }
   .log-icon.hyd { background: #fff1f2; }
+  .log-icon .hyd-svg { width: 15px; height: 15px; color: #dc2626; }
+  .fchip .hyd-svg { width: 12px; height: 12px; display: inline-block; vertical-align: -2px; color: #dc2626; }
+  .fchip.on .hyd-svg { color: #fecdd3; }
   .fchip.hyd.on { background: #9f1239; border-color: #9f1239; }
 </style>
 </head>
@@ -720,7 +731,7 @@
     <span class="nav-icon">🚒</span><span>차단 현황</span>
   </button>
   <button class="nav-btn" data-tab="faults" onclick="switchTab('faults')">
-    <span class="nav-icon">🧯</span><span>소화전 고장</span>
+    <span class="nav-icon hyd"><svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="2.4" r="1.15"/><path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/><rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/><rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/><rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/></svg></span><span>소화전 고장</span>
   </button>
   <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
     <span class="nav-icon">🕒</span><span>수정 내역</span>
@@ -962,9 +973,24 @@ var HYD_STATUS = {
   repairing: { label: '수리중', icon: '🔧', order: 1 },
   fixed:     { label: '수리완료', icon: '✅', order: 2 }
 };
+/* 소화전 아이콘: 이모지 대신 직접 그린 빨간 인라인 SVG
+   (둥근 상단 캡 · 좌우 방수구 노즐 · 몸통 · 바닥 받침) — 하단 탭·탭 헤더·수정 내역 배지에 같이 씁니다. */
+var HYD_ICON_SVG = '<svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+  '<circle cx="12" cy="2.4" r="1.15"/>' +
+  '<path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/>' +
+  '<rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/>' +
+  '<rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/>' +
+  '<rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/>' +
+  '<rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/>' +
+  '<rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/>' +
+  '</svg>';
+/* 같은 아이콘 요소 반환 (클래스 추가용) */
+function hydIcon(cls) {
+  return HYD_ICON_SVG.replace('class="hyd-svg', 'class="hyd-svg' + (cls ? ' ' + cls : '') + '');
+}
 /* 수정 내역에 남는 고장 액션 (DB action 값은 create/edit/delete 안에서 매칭) */
 var HYD_LOG_KIND = {
-  new:     { label: '소화전 고장 등록', icon: '🧯', action: 'create' },
+  new:     { label: '소화전 고장 등록', icon: HYD_ICON_SVG, action: 'create' },
   broken:  { label: '소화전 고장 전환', icon: '🚨', action: 'edit' },
   rep:     { label: '소화전 수리중',   icon: '🔧', action: 'edit' },
   fixed:   { label: '소화전 수리완료', icon: '✅', action: 'edit' },
@@ -1246,7 +1272,7 @@ function parseHydLog(l) {
   var s = String((l && l.detail) || '').slice(HYD_LOG_PREFIX.length);
   var i = s.indexOf('|');
   var kind = i >= 0 ? s.slice(0, i) : 'new';
-  var meta = HYD_LOG_KIND[kind] || { label: '소화전 고장', icon: '🧯', action: 'edit' };
+  var meta = HYD_LOG_KIND[kind] || { label: '소화전 고장', icon: HYD_ICON_SVG, action: 'edit' };
   return { kind: kind, text: i >= 0 ? s.slice(i + 1) : s, meta: meta };
 }
 function hydKindForStatus(status) {
@@ -2061,7 +2087,8 @@ function renderFaults() {
   all.forEach(function (f) { counts[f.status] = (counts[f.status] || 0) + 1; });
 
   /* 상단 요약: 현재 고장 · 수리중 · 수리완료 */
-  var html = '<div class="fault-strip">' +
+  var html = '<div class="fault-head">' + hydIcon() + '<span>소화전 고장</span></div>' +
+    '<div class="fault-strip">' +
     '<div class="fault-stat broken"><b>' + counts.broken + '</b><span>고장</span></div>' +
     '<div class="fault-stat repairing"><b>' + counts.repairing + '</b><span>수리중</span></div>' +
     '<div class="fault-stat fixed"><b>' + counts.fixed + '</b><span>수리완료</span></div>' +
@@ -2682,7 +2709,7 @@ function renderLogs() {
   };
   html += '<div class="log-filter">' + chip('all', '전체') + chip('create', '차단 등록') +
     chip('reopen', '재개방') + chip('unreopen', '취소') + chip('edit', '수정') + chip('delete', '삭제') +
-    (hydLogs.length ? chip('hyd', '🧯 소화전 고장', 'hyd') : '') + '</div>';
+    (hydLogs.length ? chip('hyd', HYD_ICON_SVG + ' 소화전 고장', 'hyd') : '') + '</div>';
 
   var workers = [];
   var seenW = {};
