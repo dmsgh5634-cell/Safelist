@@ -373,6 +373,24 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .vendor-quick .pchip.on { background: #047857; border-color: #047857; }
+  /* 고장 사유 빠른 선택 칩: 사유 입력칸 아래, 저장된 사유만 + 작은 × 삭제 버튼 */
+  .reason-quick { margin: 6px 0 0; gap: 5px; }
+  .reason-quick .rchip {
+    display: inline-flex; align-items: stretch; padding: 0; overflow: hidden;
+    font-size: 11.5px; border-radius: 8px; max-width: 100%;
+  }
+  .reason-quick .rchip .rchip-label {
+    border: none; background: transparent; color: #334155; font: inherit; font-weight: 700;
+    padding: 5px 4px 5px 9px; cursor: pointer; min-width: 0;
+    max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .reason-quick .rchip .rchip-x {
+    border: none; background: transparent; color: #94a3b8; font: inherit; font-size: 12px;
+    line-height: 1; padding: 5px 7px 5px 3px; cursor: pointer;
+  }
+  .reason-quick .rchip.on { background: #b91c1c; border-color: #b91c1c; }
+  .reason-quick .rchip.on .rchip-label { color: #fff; }
+  .reason-quick .rchip.on .rchip-x { color: #fecaca; }
   .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .selchip {
     display: inline-flex; align-items: center; gap: 5px; background: #eef2ff; border: 1px solid #c7d2fe;
@@ -827,8 +845,9 @@
     </div>
     <div class="field">
       <label>고장 사유 *</label>
-      <div id="fxReasonQuick" class="chip-pick"></div>
       <input id="fxReason" type="text" placeholder="예: 밸브 잠김 / 압력 저하 / 누수" oninput="syncFaultReasonChips()" />
+      <!-- 저장된 사유가 있을 때만 표시 (기본 예시 칩 없음) -->
+      <div id="fxReasonQuick" class="chip-pick reason-quick" style="display:none"></div>
     </div>
     <div class="field">
       <label>문제 메모 <span class="muted-sm">(선택)</span></label>
@@ -899,7 +918,9 @@ var LS = {
   cfg: 'vl_sb',
   unlock: 'vl_unlock',
   view: 'vl_view',
-  vendors: 'vl_vendors'
+  vendors: 'vl_vendors',
+  faultReasons: 'vl_fault_reasons',              /* 이 기기에서 저장한 고장 사유 캐시 */
+  faultReasonsDismissed: 'vl_fault_reasons_dismissed'  /* ×로 추천에서 뺀 고장 사유 */
 };
 
 /* 초기 접속 비밀번호 (1단계 잠금) */
@@ -950,7 +971,8 @@ var HYD_LOG_KIND = {
   edit:    { label: '소화전 고장 수정', icon: '✏️', action: 'edit' },
   del:     { label: '소화전 고장 삭제', icon: '🗑️', action: 'delete' }
 };
-var HYD_QUICK_REASONS = ['밸브 잠김', '압력 저하', '누수', '손상·파손', '동파', '표시 불량'];
+/* 고장 사유 기본 예시 칩은 두지 않습니다.
+   사용자가 직접 입력해 저장한 사유만 빠른 선택 칩으로 모입니다(faultReasonList 참고). */
 
 var state = {
   tab: 'status',
@@ -2173,9 +2195,7 @@ function openFaultModal(id) {
   var editBlock = editing ? blockByNum(valveBlockNum(editing.num)) : null;
   state.faultBlockPickId = editBlock ? editBlock.id : (first ? first.id : '');
 
-  document.getElementById('fxReasonQuick').innerHTML = HYD_QUICK_REASONS.map(function (r) {
-    return '<button type="button" class="pchip reason" onclick="setFaultReason(' + jsa(r) + ')">' + esc(r) + '</button>';
-  }).join('');
+  renderFaultReasonQuick();
   syncFaultReasonChips();
   renderFaultStatusPick();
   renderFaultBlockPicker();
@@ -2314,21 +2334,134 @@ function setFaultStatusPick(k) {
   state.faultStatusPick = k;
   renderFaultStatusPick();
 }
+/* 칩 = 그동안 저장한 사유 문구 전체 → 누르면 입력칸을 그 사유로 채운다 */
 function setFaultReason(r) {
   var el = document.getElementById('fxReason');
   if (!el) return;
-  var cur = (el.value || '').trim();
-  if (r && cur.indexOf(r) >= 0) { toast('이미 입력된 사유입니다.'); syncFaultReasonChips(); return; }
-  el.value = cur ? (cur + ' ' + r) : r;
+  el.value = String(r == null ? '' : r).trim();
   syncFaultReasonChips();
 }
 function syncFaultReasonChips() {
   var el = document.getElementById('fxReason');
-  var v = String((el && el.value) || '');
-  document.querySelectorAll('#fxReasonQuick .pchip').forEach(function (c) {
-    var t = c.textContent || '';
-    c.classList.toggle('on', !!t && v.indexOf(t) >= 0);
+  var v = String((el && el.value) || '').trim();
+  document.querySelectorAll('#fxReasonQuick .rchip').forEach(function (c) {
+    var t = String(c.getAttribute('data-reason') || '');
+    c.classList.toggle('on', !!t && !!v && v.indexOf(t) >= 0);
   });
+}
+/* ---------- 고장 사유 빠른 선택 칩 (자동 저장 · × 삭제) ----------
+   · 기본 예시 칩은 없다. 등록된 고장 기록(state.data.hydrants)의 사유와
+     이 기기 캐시(vl_fault_reasons)를 최신 사용 순으로 합쳐 보여 준다.
+   · ×로 뺀 사유는 vl_fault_reasons_dismissed 에 남겨, 기존 고장 기록에서
+     다시 살아나지 않게 한다. (같은 사유를 다시 입력해 저장하면 목록에서 풀린다)
+   · ×는 추천 목록에서만 지운다. 이미 등록된 고장 카드의 사유 텍스트는 건드리지 않는다. */
+var FAULT_REASON_CHIP_MAX = 6;      /* 모달에 보여 줄 칩 최대 개수 */
+var FAULT_REASON_CACHE_MAX = 30;    /* 기기에 남겨 둘 최근 사유 최대 개수 */
+var FAULT_REASON_DISMISS_MAX = 100; /* 기억해 둘 삭제 사유 최대 개수 */
+function faultReasonCacheRead() {
+  var out = [];
+  try {
+    var raw = localStorage.getItem(LS.faultReasons);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!arr || typeof arr.length !== 'number') return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      var name = String(typeof it === 'string' ? it : ((it && it.name) || '')).trim();
+      if (!name) continue;
+      out.push({ name: name, at: Number(it && it.at) || 0 });
+    }
+  } catch (e) { return []; }
+  return out;
+}
+function faultReasonCacheWrite(list) {
+  try { localStorage.setItem(LS.faultReasons, JSON.stringify((list || []).slice(0, FAULT_REASON_CACHE_MAX))); } catch (e) {}
+}
+function faultReasonDismissedRead() {
+  var out = [];
+  try {
+    var raw = localStorage.getItem(LS.faultReasonsDismissed);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!arr || typeof arr.length !== 'number') return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      var name = String(typeof it === 'string' ? it : ((it && it.name) || '')).trim();
+      if (name && out.indexOf(name) < 0) out.push(name);
+    }
+  } catch (e) { return []; }
+  return out;
+}
+function faultReasonDismissedWrite(list) {
+  var out = [];
+  (list || []).forEach(function (n) {
+    var name = String(n == null ? '' : n).trim();
+    if (name && out.indexOf(name) < 0) out.push(name);
+  });
+  try { localStorage.setItem(LS.faultReasonsDismissed, JSON.stringify(out.slice(-FAULT_REASON_DISMISS_MAX))); } catch (e) {}
+}
+/* 저장에 성공한 사유를 이 기기 캐시 맨 앞으로 올리고, 삭제 목록에서는 푼다 */
+function rememberFaultReason(r) {
+  var n = String(r == null ? '' : r).trim();
+  if (!n) return;
+  faultReasonDismissedWrite(faultReasonDismissedRead().filter(function (x) { return x !== n; }));
+  var list = faultReasonCacheRead().filter(function (x) { return x.name !== n; });
+  var prevAt = 0;
+  list.forEach(function (x) { if (x.at > prevAt) prevAt = x.at; });
+  list.unshift({ name: n, at: Math.max(Date.now(), prevAt + 1) });
+  faultReasonCacheWrite(list);
+}
+/* 칩 옆 × → 추천 목록에서만 삭제 (입력칸은 건드리지 않음) */
+function dismissFaultReason(ev, r) {
+  if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  var n = String(r == null ? '' : r).trim();
+  if (!n) return;
+  faultReasonCacheWrite(faultReasonCacheRead().filter(function (x) { return x.name !== n; }));
+  var dis = faultReasonDismissedRead();
+  if (dis.indexOf(n) < 0) dis.push(n);
+  faultReasonDismissedWrite(dis);
+  renderFaultReasonQuick();
+  toast('추천 사유에서 뺐습니다. 고장 기록의 사유는 그대로입니다.');
+}
+/* 최신 사용 순 저장 사유 목록 (고장 기록 + 이 기기 캐시, ×로 뺀 사유 제외) */
+function faultReasonList() {
+  var map = {};
+  var dis = faultReasonDismissedRead();
+  function add(name, at) {
+    var n = String(name == null ? '' : name).trim();
+    if (!n || dis.indexOf(n) >= 0) return;
+    var prev = map[n];
+    if (!prev || at > prev.at) map[n] = { name: n, at: at || 0 };
+  }
+  var hyds = (state.data && state.data.hydrants) || [];
+  hyds.forEach(function (r) {
+    if (!r) return;
+    var at = new Date(r.updated_at || r.created_at || r.shutdown_at || 0).getTime();
+    add(r.reason, isNaN(at) ? 0 : at);
+  });
+  faultReasonCacheRead().forEach(function (x) { add(x.name, x.at); });
+  var arr = [];
+  for (var k in map) {
+    if (Object.prototype.hasOwnProperty.call(map, k)) arr.push(map[k]);
+  }
+  arr.sort(function (a, b) { return (b.at - a.at) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < FAULT_REASON_CHIP_MAX; i++) out.push(arr[i].name);
+  return out;
+}
+function renderFaultReasonQuick() {
+  var box = document.getElementById('fxReasonQuick');
+  if (!box) return;
+  var list = faultReasonList();
+  if (!list.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.innerHTML = list.map(function (r) {
+    return '<span class="pchip rchip" data-reason="' + esc(r) + '">' +
+      '<button type="button" class="rchip-label" onclick="setFaultReason(' + jsa(r) + ')">' + esc(r) + '</button>' +
+      '<button type="button" class="rchip-x" title="추천에서 삭제" aria-label="추천에서 삭제"' +
+      ' onclick="dismissFaultReason(event,' + jsa(r) + ')">×</button>' +
+      '</span>';
+  }).join('');
+  box.style.display = 'flex';
+  syncFaultReasonChips();
 }
 function hydDiffText(b, a) {
   var parts = [];
@@ -2391,6 +2524,7 @@ async function saveFault() {
       }
       await addHydLog({ id: editId, num: num, block: hydBlockLabel(num) },
         changed ? hydKindForStatus(status) : 'edit', diff);
+      rememberFaultReason(reason);
       closeFaultModal();
       if (isLive()) await loadData();
       else { saveLocal(); render(); }
@@ -2409,6 +2543,7 @@ async function saveFault() {
       if (!newId) throw new Error('고장 등록 결과를 받지 못했습니다.');
       await addHydLog({ id: newId, num: num, block: hydBlockLabel(num) }, 'new',
         '고장 등록 · ' + reason + (memo ? ' · 메모: ' + memo : ''));
+      rememberFaultReason(reason);
       closeFaultModal();
       await loadData();
     } else {
@@ -2421,6 +2556,7 @@ async function saveFault() {
       });
       await addHydLog({ id: id, num: num, block: hydBlockLabel(num) }, 'new',
         '고장 등록 · ' + reason + (memo ? ' · 메모: ' + memo : ''));
+      rememberFaultReason(reason);
       closeFaultModal();
       saveLocal();
       render();
@@ -4371,6 +4507,9 @@ window.__app = {
   applyFaultNumInput: applyFaultNumInput, clearFaultPick: clearFaultPick,
   renderFaultStatusPick: renderFaultStatusPick, setFaultStatusPick: setFaultStatusPick,
   setFaultReason: setFaultReason, syncFaultReasonChips: syncFaultReasonChips, hydDiffText: hydDiffText,
+  faultReasonList: faultReasonList, renderFaultReasonQuick: renderFaultReasonQuick,
+  rememberFaultReason: rememberFaultReason, dismissFaultReason: dismissFaultReason,
+  faultReasonCacheRead: faultReasonCacheRead, faultReasonDismissedRead: faultReasonDismissedRead,
   addHydLog: addHydLog, setFaultStatus: setFaultStatus, askDeleteFault: askDeleteFault, deleteFault: deleteFault,
   fabAction: fabAction, paintNav: paintNav,
   /* 당겨서 새로고침 (iOS 전용) */
