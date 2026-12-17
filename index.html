@@ -791,7 +791,9 @@
   }
   @media (min-width: 1024px) {
     body { padding-bottom: 24px; }
-    header { padding: 12px 22px; }
+    /* 헤더 바 배경은 화면 전체 폭, 안쪽 컨텐츠는 본문(3분할)과 같은 폭·좌우 라인에 맞춤 */
+    header { padding: 12px 0; }
+    .header-inner { max-width: 1560px; margin: 0 auto; padding: 0 22px; }
     .header-title { font-size: 17px; }
     .header-title small { font-size: 11px; }
     .head-right { gap: 8px; }
@@ -860,6 +862,7 @@
 </div>
 
 <header>
+ <div class="header-inner">
   <div class="header-top">
     <div class="header-title">🚒 소화전 블록 밸브 개폐 관리<small>QR 스캔 → 차단 등록 · 재개방 · 이력 자동 기록</small></div>
     <div class="head-right">
@@ -870,6 +873,7 @@
     </div>
   </div>
   <div id="blockBanner" class="block-banner" style="display:none"></div>
+ </div>
 </header>
 
 <main id="appMain"></main>
