@@ -491,6 +491,13 @@
   .dt-row > b { font-weight: 600; color: #374151; word-break: keep-all; overflow-wrap: anywhere; }
   .sh-actions { display: flex; gap: 6px; margin-left: auto; }
 
+  /* ---------- 설정: 안전원 관리 (기본은 이름 목록만 · '편집'을 누르면 순서/수정/삭제) ---------- */
+  .wk-head { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .wk-card .wk-actions { display: none; flex-wrap: wrap; justify-content: flex-end; }
+  .wk-card.editing .wk-actions { display: flex; }
+  .wk-edit { min-width: 46px; text-align: center; }
+  .wk-card.editing .wk-edit { background: var(--primary); border-color: var(--primary); color: #fff; }
+
   /* ---------- 설정: 블록별 차단 현황 · 블록/밸브 목록 ---------- */
   .bm-wrap {
     max-height: 460px; overflow-y: auto; border: 1px solid var(--border);
@@ -1055,6 +1062,7 @@ var state = {
   expandedIds: {},
   liveError: '',
   viewOnly: false,
+  workerEdit: false,   /* 설정 탭 안전원 관리 편집 모드(↑↓ 순서 · 수정 · 삭제 버튼 표시) */
   /* 소화전 고장 탭 */
   faultFilter: 'all',       /* all | broken | repairing | fixed */
   faultBlock: 'all',        /* all | '12블록' */
@@ -1851,6 +1859,8 @@ var TABS = ['status', 'faults', 'blocks', 'logs', 'settings'];
 function switchTab(tab) {
   if (TABS.indexOf(tab) < 0) tab = 'status';
   state.tab = tab;
+  /* 다른 탭으로 나가면 안전원 관리 편집 모드는 꺼진 상태로 돌아간다 */
+  if (tab !== 'settings') state.workerEdit = false;
   /* 새로고침·재접속에도 탭 유지: localStorage + sessionStorage + #tab= */
   try { localStorage.setItem(LS.tab, tab); } catch (e) {}
   try { sessionStorage.setItem(LS.tab, tab); } catch (e) {}
@@ -2816,11 +2826,18 @@ function renderSettings() {
 
   /* 안전원 관리 */
   var wsorted = workersSorted();
-  html += '<div class="card"><div class="card-title">🧑‍🚒 안전원 관리 <span class="hint">' + wsorted.length + '명</span></div>';
+  /* 편집 모드(↑↓ 순서 · 수정 · 삭제 버튼)는 '편집'을 눌렀을 때만, 조회 전용은 항상 꺼짐 */
+  var wkEdit = !!state.workerEdit && !isViewOnly();
+  html += '<div class="card wk-card' + (wkEdit ? ' editing' : '') + '" id="workerCard">' +
+    '<div class="card-title">🧑‍🚒 안전원 관리 <span class="wk-head"><span class="hint">' + wsorted.length + '명</span>' +
+    (isViewOnly() ? '' :
+      '<button type="button" class="mini-btn wk-edit" id="wkEditBtn" aria-pressed="' + (wkEdit ? 'true' : 'false') + '"' +
+      ' onclick="toggleWorkerEdit()">' + (wkEdit ? '완료' : '편집') + '</button>') +
+    '</span></div>';
   html += wsorted.length ? wsorted.map(function (w, wi) {
     return '<div class="master-row"><div class="who"><b>' + esc(w.name) + '</b>' +
       (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</div>' +
-      '<div class="sh-actions">' +
+      '<div class="sh-actions wk-actions">' +
       '<button class="mini-btn ord" title="위로" aria-label="' + esc(w.name) + ' 위로"' +
       (wi === 0 ? ' disabled' : '') + ' onclick="moveWorker(' + jsa(w.id) + ',-1)">↑</button>' +
       '<button class="mini-btn ord" title="아래로" aria-label="' + esc(w.name) + ' 아래로"' +
@@ -4311,6 +4328,24 @@ async function saveWorkerOrder(list) {
     toast('순서 저장 실패: ' + (e && e.message ? e.message : e));
   }
 }
+/* 설정 탭 안전원 관리: 기본은 이름 목록만 → '편집'을 누르면 ↑↓ 순서·수정·삭제 버튼이 나타나고,
+   '완료'를 누르면 다시 숨겨진다. (조회 전용에서는 편집 불가)
+   새로고침된 화면이 다시 그려져도 모드가 유지되도록 state.workerEdit 를 진실로 둔다. */
+function toggleWorkerEdit() {
+  if (isViewOnly()) { toast('조회 전용에서는 안전원을 편집할 수 없습니다.'); return; }
+  state.workerEdit = !state.workerEdit;
+  paintWorkerEdit();
+}
+function paintWorkerEdit() {
+  var on = !!state.workerEdit && !isViewOnly();
+  var card = document.getElementById('workerCard');
+  if (card && card.classList && card.classList.toggle) card.classList.toggle('editing', on);
+  var btn = document.getElementById('wkEditBtn');
+  if (btn) {
+    btn.textContent = on ? '완료' : '편집';
+    if (btn.setAttribute) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
 /* ↑ / ↓ 한 칸 이동 (dir -1 위, 1 아래) */
 async function moveWorker(id, dir) {
   if (!needAuth()) return;
@@ -4983,6 +5018,7 @@ window.__app = {
   ACCESS_CODE: ACCESS_CODE,
   openAuthModal: openAuthModal, saveWorker: saveWorker, addWorkerInline: addWorkerInline,
   workersSorted: workersSorted, moveWorker: moveWorker, saveWorkerOrder: saveWorkerOrder,
+  toggleWorkerEdit: toggleWorkerEdit, paintWorkerEdit: paintWorkerEdit,
   parseWorkerMemo: parseWorkerMemo, buildWorkerMemo: buildWorkerMemo, workerOrderOf: workerOrderOf,
   addBlockInline: addBlockInline, addValveInline: addValveInline,
   askDeleteBlock: askDeleteBlock, askDeleteValve: askDeleteValve, deleteBlock: deleteBlock, deleteValve: deleteValve,
