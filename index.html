@@ -634,7 +634,7 @@
     <div style="text-align:center"><canvas id="qrBig"></canvas></div>
     <div id="qrModalUrl" class="qr-url" style="text-align:center; margin-top:8px"></div>
     <button class="btn-full ghost" onclick="copyText(document.getElementById('qrModalUrl').textContent)">링크 복사</button>
-    <div class="muted-sm" style="text-align:center; margin-top:8px">인쇄하거나 캡처해 블록에 부착하세요.</div>
+    <div class="muted-sm" style="text-align:center; margin-top:8px">인쇄하거나 캡처해 게시판·출입구에 부착하세요.</div>
   </div>
 </div>
 
@@ -1470,7 +1470,7 @@ function renderStatus() {
 
   if (!active.length) {
     html += '<div class="empty-box">' +
-      (all.length ? '선택한 조건에 차단 중인 밸브가 없습니다.<br/>모든 밸브가 개방 상태입니다. ✅' :
+      (all.length ? '선택한 조건에 차단 중인 밸브가 없습니다.<br/>다른 블록·기간 조건을 확인해 보세요.' :
         (isViewOnly()
           ? '등록된 차단 기록이 없습니다.<br/>조회 전용이라 새로 등록할 수는 없습니다.'
           : '등록된 차단 기록이 없습니다.<br/>오른쪽 아래 <b>＋ 차단 등록</b>으로 시작하세요.')) +
