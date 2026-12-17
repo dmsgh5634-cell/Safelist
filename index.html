@@ -391,11 +391,21 @@
   .sh-caret { font-size: 11px; color: #64748b; flex-shrink: 0; transition: transform 0.15s; }
   .sh-card.open .sh-caret { transform: rotate(180deg); }
   .sh-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
+  /* 밸브 요약 줄: 4개 제한 없이 전부 표시하고, 폭이 모자라면 줄바꿈 */
+  .sh-sub.sh-sub-valves { align-items: baseline; flex-wrap: wrap; }
   .sh-vsum {
-    font-size: 11.5px; font-weight: 600; color: #4b5563; min-width: 0;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; color: #4b5563; min-width: 0; flex: 1 1 auto;
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.5;
   }
-  .sh-vcnt { font-size: 10.5px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+  .sh-vsum .vsep { color: #9ca3af; }
+  /* 이미 개방된 밸브: 펼친 카드와 같은 빨간 취소선 */
+  .sh-vsum .vopen {
+    text-decoration: line-through;
+    text-decoration-color: #dc2626;
+    text-decoration-thickness: 2px;
+    color: #b91c1c;
+  }
+  .sh-vcnt { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-left: 2px; }
   .sh-by {
     font-size: 10.5px; color: var(--muted); min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1574,8 +1584,11 @@ function renderShutdownCard(s) {
   var cls = st.key === 'all' ? 'is-done' : (st.key === 'partial' ? 'partial' : '');
   if (open) cls += ' open';
   var names = items.map(function (i) { return i.valve_name; });
+  /* 접힌 카드 요약 줄: 생략 없이 모든 밸브를 나열하고, 이미 개방된 밸브는 빨간 취소선 */
   var vsum = names.length
-    ? (names.slice(0, 4).join(', ') + (names.length > 4 ? ' 외 ' + (names.length - 4) : ''))
+    ? items.map(function (it) {
+        return '<span class="' + (it.reopened ? 'vopen' : 'vname') + '">' + esc(it.valve_name) + '</span>';
+      }).join('<span class="vsep">, </span>')
     : '등록된 밸브 없음';
   /* 요약(접힘) 카드: 블록·사유·상태 · 밸브 요약 · 등록자/시간 · 펼침 화살표 */
   var html = '<div class="sh-card ' + cls + '" onclick="toggleCardExpand(' + jsa(s.id) + ')">';
@@ -1584,9 +1597,9 @@ function renderShutdownCard(s) {
     '<span class="sh-reason-inline">🛠 ' + esc(s.reason || '사유 미기재') + '</span>' +
     '</div><span class="status-badge ' + st.key + '">' + st.text + '</span>' +
     '<span class="sh-caret">▾</span></div>';
-  html += '<div class="sh-sub">' +
-    '<span class="sh-vsum">' + esc(vsum) + '</span>' +
-    '<span class="sh-vcnt">(' + st.opened + '/' + st.total + ' 개방)</span></div>';
+  html += '<div class="sh-sub sh-sub-valves">' +
+    '<span class="sh-vsum">' + (names.length ? vsum : esc(vsum)) +
+      '<span class="sh-vcnt">(' + st.opened + '/' + st.total + ' 개방)</span></span></div>';
   html += '<div class="sh-sub">' +
     '<span class="sh-by">등록 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) +
     ' · ' + fmtShort(s.created_at || s.shutdown_at) + '</span>' +
