@@ -246,8 +246,9 @@
   .log-act.delete { background: #f3f4f6; color: #4b5563; }
   .log-block { font-size: 12px; font-weight: 800; }
   .log-detail { font-size: 12.5px; color: #374151; line-height: 1.4; word-break: keep-all; margin-bottom: 2px; }
-  .log-meta { font-size: 10.5px; color: var(--muted); }
-  .log-meta b { color: #334155; font-weight: 700; }
+  .log-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .log-actor { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 11px; }
+  .log-actor b { color: #312e81; font-weight: 800; }
 
   /* ---------- 설정 ---------- */
   .master-row {
@@ -356,6 +357,38 @@
     color: #3730a3; font-size: 12px; font-weight: 700; padding: 5px 6px 5px 10px; border-radius: 999px;
   }
   .selchip button { border: none; background: #e0e7ff; color: #4338ca; width: 17px; height: 17px; border-radius: 50%; font-size: 10px; cursor: pointer; padding: 0; line-height: 1; }
+  .chip-block { font-style: normal; font-size: 10px; font-weight: 700; color: #4338ca; background: #e0e7ff; border-radius: 999px; padding: 1px 6px; }
+
+  /* ---------- 등록 모달: 블록 선택 그리드 ---------- */
+  .block-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px; max-height: 176px; overflow-y: auto;
+    border: 1px solid var(--border); border-radius: 12px; padding: 8px; background: #f8fafc;
+    -webkit-overflow-scrolling: touch;
+  }
+  .block-grid .pchip { padding: 7px 2px; text-align: center; font-size: 12.5px; }
+
+  /* ---------- 부분 개방 표시 ---------- */
+  .valve-open {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
+    font-size: 11px; font-weight: 700; color: #065f46; background: var(--success-soft);
+    border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 9px;
+  }
+  .valve-open b { font-weight: 800; color: #064e3b; }
+  .sh-who b { color: var(--primary); font-weight: 800; }
+
+  /* ---------- 설정: 블록 · 밸브 마스터 ---------- */
+  .bm-wrap {
+    max-height: 460px; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 12px; padding: 2px 10px; background: #fcfdff; -webkit-overflow-scrolling: touch;
+  }
+  .bk-row { border-bottom: 1px solid #eef1f6; }
+  .bk-row:last-child { border-bottom: none; }
+  .bk-head { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 10px 2px; cursor: pointer; text-align: left; }
+  .bk-name { font-size: 13px; font-weight: 800; color: var(--primary); min-width: 50px; }
+  .bk-count { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .bk-caret { margin-left: auto; color: #94a3b8; font-size: 11px; }
+  .bk-body { padding: 0 2px 10px; }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .auth-who {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -537,17 +570,30 @@
       <input id="shDate" type="datetime-local" />
     </div>
     <div class="field">
-      <label>블록 *</label>
-      <select id="shBlock" onchange="onBlockChange()"></select>
-      <input id="shBlockCustom" type="text" placeholder="블록명 직접 입력 (예: 5블록)" style="display:none; margin-top:6px" />
+      <label>블록 선택 <span class="muted-sm">— 블록을 고른 뒤 밸브를 담으세요 (여러 블록을 한 건으로 등록)</span></label>
+      <div class="inline-add" style="margin-bottom:6px">
+        <input id="shBlockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockPicker()" />
+        <input id="shBlockJump" type="text" inputmode="numeric" placeholder="번호" style="max-width:74px" onkeydown="if(event.key==='Enter'){event.preventDefault();jumpToBlock();}" />
+        <button type="button" onclick="jumpToBlock()">이동</button>
+      </div>
+      <div id="shBlockGrid" class="block-grid"></div>
+      <div id="shBlockEmpty" class="muted-sm" style="display:none; padding:4px 2px">일치하는 블록이 없습니다.</div>
     </div>
     <div class="field">
-      <label>밸브 * <span class="muted-sm">— 여러 개를 한 번에 등록할 수 있습니다</span></label>
+      <label>선택 블록 밸브 <span class="muted-sm">— <b id="shCurBlock">-</b></span></label>
+      <div id="shQuickSub" class="chip-pick"></div>
+      <div class="inline-add" style="margin-bottom:6px">
+        <input id="shSubInput" type="text" inputmode="numeric" placeholder="서브번호 직접 입력 (예: 5)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSubFromInput();}" />
+        <button type="button" onclick="addSubFromInput()">추가</button>
+      </div>
       <div id="shValveMaster" class="chip-pick"></div>
       <div class="inline-add">
-        <input id="shValveInput" type="text" placeholder="밸브명 직접 입력 (쉼표로 여러 개)" />
+        <input id="shValveInput" type="text" placeholder="밸브명 직접 입력 (쉼표로 여러 개, 예: 2-2 또는 201호 메인)" onkeydown="if(event.key==='Enter'){event.preventDefault();addValveFromInput();}" />
         <button type="button" onclick="addValveFromInput()">추가</button>
       </div>
+    </div>
+    <div class="field">
+      <label>담은 밸브 <span class="muted-sm" id="shCartHint">0개 — 다른 블록으로 옮겨 계속 담을 수 있습니다</span></label>
       <div id="shValveChips" class="chip-list"></div>
     </div>
     <div class="field">
@@ -653,6 +699,7 @@ var state = {
   logFilter: 'all',
   logWorker: 'all',
   pendingValves: [],
+  pickBlock: '',
   blockParam: '',
   doneOpen: false,
   liveError: '',
@@ -734,12 +781,12 @@ function seedData() {
   return {
     /* 작업자는 비워 둡니다. 현장에서 직접 등록(이름만으로도 가능)합니다. */
     workers: [],
-    blocks: [
-      { id: b1, name: '1블록', sort_order: 1 },
-      { id: b2, name: '2블록', sort_order: 2 },
-      { id: b3, name: '3블록', sort_order: 3 },
-      { id: b4, name: '4블록', sort_order: 4 }
-    ],
+    blocks: (function () {
+      /* 1블록 ~ 63블록 기본 탑재 (숫자 순 정렬) */
+      var out = [];
+      for (var i = 1; i <= 63; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
+      return out;
+    })(),
     valves: [
       { id: 'v11', block_id: b1, name: '1블록 인입 밸브', sort_order: 1 },
       { id: 'v12', block_id: b1, name: '101호 메인', sort_order: 2 },
@@ -1147,11 +1194,70 @@ function lockApp() {
 function logoutWorker() { lockApp(); }
 
 /* ---------------- 7. 파생 데이터 ---------------- */
+/* 블록명 → 숫자 ('12블록' → 12, 숫자 블록명이 아니면 null) */
+function blockNumOf(name) {
+  var m = String(name == null ? '' : name).match(/^\s*(\d+)\s*블록/);
+  return m ? parseInt(m[1], 10) : null;
+}
+/* 글 안의 'N블록' 숫자 ('1·2·3블록 외 1건' → [1,2,3], '11블록' → [11]) */
+function blockNumsInText(txt) {
+  var out = [], re = /(\d+(?:\s*[·,]\s*\d+)*)\s*블록/g, m;
+  while ((m = re.exec(String(txt == null ? '' : txt)))) {
+    String(m[1]).split(/[·,]/).forEach(function (p) {
+      var n = parseInt(String(p).replace(/[^0-9]/g, ''), 10);
+      if (!isNaN(n) && out.indexOf(n) < 0) out.push(n);
+    });
+  }
+  return out;
+}
+/* 밸브명 앞의 블록 숫자 ('2-2' → 2, '201호 메인' → null) */
+function valveBlockNum(valveName) {
+  var m = String(valveName == null ? '' : valveName).match(/^\s*(\d+)\s*-/);
+  return m ? parseInt(m[1], 10) : null;
+}
+function blockByNum(n) {
+  var arr = state.data.blocks || [];
+  for (var i = 0; i < arr.length; i++) { if (blockNumOf(arr[i].name) === n) return arr[i]; }
+  return null;
+}
+function blockByName(name) {
+  var arr = state.data.blocks || [];
+  var t = String(name == null ? '' : name).toLowerCase();
+  for (var i = 0; i < arr.length; i++) {
+    if (String(arr[i].name || '').toLowerCase() === t) return arr[i];
+  }
+  return null;
+}
+/* 숫자 순 정렬 (1, 2, ..., 10, ..., 63) — '10블록'이 '2블록' 앞에 오지 않도록 */
+function cmpBlocks(a, b) {
+  var na = blockNumOf(a.name), nb = blockNumOf(b.name);
+  if (na !== null && nb !== null && na !== nb) return na - nb;
+  if (na !== null && nb === null) return -1;
+  if (na === null && nb !== null) return 1;
+  var d = (a.sort_order || 0) - (b.sort_order || 0);
+  if (d !== 0) return d;
+  return String(a.name).localeCompare(String(b.name), 'ko');
+}
 function sortedBlocks() {
-  return (state.data.blocks || []).slice().sort(function (a, b) {
-    var d = (a.sort_order || 0) - (b.sort_order || 0);
-    return d !== 0 ? d : String(a.name).localeCompare(String(b.name));
+  return (state.data.blocks || []).slice().sort(cmpBlocks);
+}
+/* 담은 밸브들의 블록 요약 (valve_shutdowns.block_name 값)
+   단일: '2블록' · 여러 개: '1·2·3블록' · 3개 초과: '1·2·3블록 외 2건' */
+function summarizeBlocks(entries) {
+  var nums = [], others = [];
+  (entries || []).forEach(function (e) {
+    if (!e || !e.block) return;
+    var n = blockNumOf(e.block);
+    if (n !== null) { if (nums.indexOf(n) < 0) nums.push(n); }
+    else if (others.indexOf(e.block) < 0) others.push(e.block);
   });
+  nums.sort(function (x, y) { return x - y; });
+  var parts = [];
+  if (nums.length) {
+    if (nums.length <= 3) parts.push(nums.join('·') + '블록');
+    else parts.push(nums.slice(0, 3).join('·') + '블록 외 ' + (nums.length - 3) + '건');
+  }
+  return parts.concat(others).join(' · ');
 }
 function blockById(id) {
   return (state.data.blocks || []).filter(function (b) { return String(b.id) === String(id); })[0] || null;
@@ -1200,7 +1306,7 @@ function filteredShutdowns() {
   var f = state.filters;
   var list = (state.data.shutdowns || []).slice();
   if (f.block !== 'all') {
-    list = list.filter(function (s) { return String(s.block_name) === String(f.block) || String(s.block_id) === String(f.block); });
+    list = list.filter(function (s) { return shutdownMatchesBlock(s, f.block); });
   }
   var range = periodRange(f.period);
   if (range) {
@@ -1216,12 +1322,33 @@ function filteredShutdowns() {
   });
   return list;
 }
+/* 블록 필터 정확 매칭
+   · 블록명의 'N블록' 토큰과 밸브명 앞자리('^N-')로 판단해
+     '1블록' 필터가 '11블록'·'21블록'·'11-1'을 오탐하지 않는다.
+   · 다중 블록 건은 포함된 밸브(예: 2-2)로도 매칭된다. */
+function shutdownMatchesBlock(s, label) {
+  var target = blockNumOf(label);
+  if (target === null) {
+    if (String(s.block_name || '') === String(label)) return true;
+    var bn = blockByName(label);
+    if (bn && String(s.block_id || '') === String(bn.id)) return true;
+    return itemsOf(s.id).some(function (it) { return String(it.valve_name) === String(label); });
+  }
+  if (blockNumsInText(s.block_name).indexOf(target) >= 0) return true;
+  var b = blockByNum(target);
+  if (b && String(s.block_id || '') === String(b.id)) return true;
+  return itemsOf(s.id).some(function (it) { return valveBlockNum(it.valve_name) === target; });
+}
 function blockFilterOptions() {
   var names = [];
   var seen = {};
   sortedBlocks().forEach(function (b) { if (!seen[b.name]) { seen[b.name] = 1; names.push(b.name); } });
   (state.data.shutdowns || []).forEach(function (s) {
-    if (s.block_name && !seen[s.block_name]) { seen[s.block_name] = 1; names.push(s.block_name); }
+    var n = String(s.block_name || '');
+    if (!n || seen[n]) return;
+    /* '1·2·3블록 외 2건' 같은 요약값은 개별 블록 항목으로 이미 선택 가능 */
+    if (n.indexOf('·') >= 0 || n.indexOf('블록 외 ') >= 0) return;
+    seen[n] = 1; names.push(n);
   });
   return names;
 }
@@ -1385,9 +1512,11 @@ function renderShutdownCard(s) {
       '<input type="checkbox"' + (done ? ' checked' : '') + ' onchange="toggleReopen(' + jsa(it.id) + ')">' +
       '<span class="valve-body">' +
       '<span class="valve-name">' + esc(it.valve_name) + '</span>' +
-      '<span class="valve-meta">' + (done
-        ? ('재개방 ' + fmtShort(it.reopened_at) + ' · ' + esc(workerText(it.reopened_by_name, it.reopened_by_emp_no)))
-        : '차단 중 — 개방 후 체크') + '</span>' +
+      (done
+        ? ('<span class="valve-open">👤 <b>' + esc(it.reopened_by_name || '작업자 미기재') + '</b>' +
+          (it.reopened_by_emp_no ? ' <span class="muted-sm">(' + esc(it.reopened_by_emp_no) + ')</span>' : '') +
+          ' · ' + fmtShort(it.reopened_at) + ' 개방</span>')
+        : '<span class="valve-meta">차단 중 — 개방하면 작업자·일시가 기록됩니다</span>') +
       '</span>' +
       '<span class="valve-state">' + (done ? '개방' : '차단') + '</span>' +
       '</label>';
@@ -1395,7 +1524,7 @@ function renderShutdownCard(s) {
   if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
   html += '</div>';
   html += '<div class="sh-foot">' +
-    '<span class="sh-who">등록 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) + '</span>' +
+    '<span class="sh-who">등록 <b>' + esc(workerText(s.created_by_name, s.created_by_emp_no)) + '</b></span>' +
     '<span class="sh-actions">' +
     '<button class="mini-btn" onclick="openShutdownModal(' + jsa(s.id) + ')">수정</button>' +
     '<button class="mini-btn danger" onclick="askDeleteShutdown(' + jsa(s.id) + ')">삭제</button>' +
@@ -1449,8 +1578,9 @@ function renderLogs() {
       (l.block_name ? '<span class="log-block">' + esc(l.block_name) + '</span>' : '') + '</div>' +
       (l.valve_name ? '<div class="log-detail"><b>' + esc(l.valve_name) + '</b></div>' : '') +
       '<div class="log-detail">' + esc(l.detail || '') + '</div>' +
-      '<div class="log-meta">' + fmtDateTime(l.created_at) + ' · <b>' +
-      esc(workerText(l.actor_name, l.actor_emp_no)) + '</b></div>' +
+      '<div class="log-meta"><span class="log-actor">👤 <b>' +
+      esc(workerText(l.actor_name, l.actor_emp_no)) + '</b></span>' +
+      '<span class="log-when">' + fmtDateTime(l.created_at) + '</span></div>' +
       '</div>' +
       '<button class="icon-btn" title="이 내역 삭제" onclick="askDeleteLog(' + jsa(l.id) + ')">🗑</button>' +
       '</div>';
@@ -1498,40 +1628,48 @@ function renderSettings() {
     '<input id="newWorkerEmp" type="text" placeholder="사번 (선택)" style="max-width:30%">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
-  /* 블록·밸브 마스터 */
+  /* 블록·밸브 마스터 — 63개 블록도 검색·스크롤로 빠르게 */
   html += '<div class="card"><div class="card-title">🗂️ 블록 · 밸브 마스터 <span class="hint">' + sortedBlocks().length + '블록</span></div>';
+  html += '<div class="inline-add" style="margin-bottom:8px">' +
+    '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
+    '<button type="button" onclick="clearBlockSearch()">전체</button></div>';
+  html += '<div class="bm-wrap" id="blockMasterList">';
   sortedBlocks().forEach(function (b) {
     var vs = valvesOfBlock(b.id);
-    html += '<div class="block-card"><div class="block-head"><div class="bh-left"><b>' + esc(b.name) + '</b>' +
-      '<span class="muted-sm">밸브 ' + vs.length + '개</span></div>' +
-      '<button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
+    html += '<div class="bk-row" data-name="' + esc(b.name) + '">' +
+      '<button type="button" class="bk-head" onclick="toggleBlockBody(' + jsa(b.id) + ')">' +
+      '<span class="bk-name">' + esc(b.name) + '</span>' +
+      '<span class="bk-count">밸브 ' + vs.length + '개</span>' +
+      '<span class="bk-caret">▾</span></button>' +
+      '<div class="bk-body" id="bkBody_' + esc(b.id) + '" style="display:none">';
     html += '<div class="valve-chips">' + (vs.length ? vs.map(function (v) {
       return '<span class="vchip">' + esc(v.name) +
         '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
     }).join('') : '<span class="muted-sm">등록된 밸브가 없습니다.</span>') + '</div>';
     html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 103호 메인)">' +
       '<button onclick="addValveInline(' + jsa(b.id) + ')">추가</button></div>';
-    html += '</div>';
+    html += '<div class="row-2" style="margin-top:8px"><button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
+    html += '</div></div>';
   });
-  html += '<div class="inline-add" style="margin-top:4px">' +
-    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 5블록)">' +
+  html += '</div>';
+  html += '<div id="blockEmpty" class="muted-sm" style="display:none; padding:6px 2px">일치하는 블록이 없습니다.</div>';
+  html += '<div class="inline-add" style="margin-top:10px">' +
+    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 64블록)">' +
     '<button onclick="addBlockInline()">추가</button></div></div>';
 
-  /* QR */
+  /* QR — 전체 공용 접속 QR 1개 (링크 복사 · 크게 보기/인쇄) */
   var base = qrBase();
-  html += '<div class="card"><div class="card-title">📱 QR 접속 링크 <span class="hint">블록별 바로가기</span></div>';
-  html += '<div class="muted-sm" style="margin-bottom:8px">아래 QR을 인쇄해 블록마다 붙이면, 스캔 즉시 해당 블록만 보이는 화면으로 열립니다.<br/>배포 주소(GitHub Pages 등)로 열었을 때 이 주소가 QR에 담깁니다.</div>';
-  sortedBlocks().forEach(function (b) {
-    var url = base + '?block=' + encodeURIComponent(b.name);
-    html += '<div class="qr-item"><canvas class="qr-canvas" data-qr="' + esc(url) + '" title="크게 보기" onclick="openQRModal(' + jsa(url) + ', ' + jsa(b.name) + ')"></canvas>' +
-      '<div class="qr-info"><b>' + esc(b.name) + '</b>' +
-      '<div class="qr-url">' + esc(url) + '</div>' +
-      '<div class="qr-hint">QR을 누르면 크게 볼 수 있습니다 (인쇄용)</div>' +
-      '<button class="mini-btn" style="margin-top:6px" onclick="copyText(' + jsa(url) + ')">링크 복사</button></div></div>';
-  });
-  html += '<div class="qr-item"><div class="qr-info"><b>전체 현황</b>' +
+  html += '<div class="card"><div class="card-title">📱 공용 접속 QR <span class="hint">전체 현황</span></div>';
+  html += '<div class="muted-sm" style="margin-bottom:10px">이 QR 하나로 누구나 접속해 전체 블록 현황을 볼 수 있습니다. 인쇄해 게시판·출입구에 붙이세요.</div>';
+  html += '<div class="qr-item" style="border-top:none; padding-top:0">' +
+    '<canvas class="qr-canvas" data-qr="' + esc(base) + '" title="크게 보기" onclick="openQRModal(' + jsa(base) + ', ' + jsa('전체 현황') + ')"></canvas>' +
+    '<div class="qr-info"><b>전체 공용 접속</b>' +
     '<div class="qr-url">' + esc(base) + '</div>' +
-    '<button class="mini-btn" style="margin-top:6px" onclick="copyText(' + jsa(base) + ')">링크 복사</button></div></div>';
+    '<div class="qr-hint">QR을 누르면 크게 볼 수 있습니다 (인쇄용)</div>' +
+    '<div class="row-2" style="margin-top:8px">' +
+    '<button class="mini-btn" onclick="copyText(' + jsa(base) + ')">링크 복사</button>' +
+    '<button class="mini-btn" onclick="openQRModal(' + jsa(base) + ', ' + jsa('전체 현황') + ')">크게 보기</button>' +
+    '</div></div></div>';
   html += '</div>';
 
   /* Supabase */
@@ -1559,6 +1697,33 @@ function renderSettings() {
 
   html += '<div class="muted-sm" style="text-align:center; padding:6px 0 18px">소화전 블록 밸브 개폐 관리 · 단일 HTML 앱<br/>v1.0 초안</div>';
   return html;
+}
+
+/* 설정 탭: 블록 마스터 검색·펼치기 */
+function filterBlockMaster(q) {
+  var el = document.getElementById('blockMasterList');
+  if (!el) return;
+  var key = String(q == null ? '' : q).trim().replace(/블록/g, '').replace(/\s+/g, '');
+  var rows = el.querySelectorAll('.bk-row');
+  var shown = 0;
+  rows.forEach(function (r) {
+    var name = String(r.getAttribute('data-name') || '').replace(/블록/g, '');
+    var hit = !key || name.indexOf(key) >= 0;
+    r.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  var empty = document.getElementById('blockEmpty');
+  if (empty) empty.style.display = shown ? 'none' : 'block';
+}
+function clearBlockSearch() {
+  var i = document.getElementById('blockSearch');
+  if (i) i.value = '';
+  filterBlockMaster('');
+}
+function toggleBlockBody(blockId) {
+  var el = document.getElementById('bkBody_' + blockId);
+  if (!el) return;
+  el.style.display = (el.style.display === 'none') ? 'block' : 'none';
 }
 
 function drawQRCanvases() {
@@ -1639,11 +1804,20 @@ function openShutdownModal(id) {
   document.getElementById('shTitle').textContent = editing ? '차단 정보 수정' : '차단 등록';
   document.getElementById('shDate').value = toLocalInputValue(editing ? editing.shutdown_at : null);
 
-  fillBlockSelect(editing ? editing.block_name : '');
-  document.getElementById('shBlockCustom').value = '';
-  document.getElementById('shBlockCustom').style.display = 'none';
+  document.getElementById('shBlockSearch').value = '';
+  document.getElementById('shBlockJump').value = '';
+  document.getElementById('shBlockEmpty').style.display = 'none';
+  document.getElementById('shSubInput').value = '';
 
-  state.pendingValves = editing ? itemsOf(editing.id).map(function (i) { return i.valve_name; }) : [];
+  state.pendingValves = editing ? itemsOf(editing.id).map(function (i) {
+    var eb = entryBlockFor(i.valve_name, editing.block_name, editing.block_id);
+    return { name: i.valve_name, block: eb.block, blockId: eb.blockId };
+  }) : [];
+  state.pickBlock = '';
+  if (editing) {
+    var withId = state.pendingValves.filter(function (p) { return !!p.blockId; })[0];
+    if (withId) state.pickBlock = withId.blockId;
+  }
 
   var quick = document.getElementById('shReasonQuick');
   quick.innerHTML = QUICK_REASONS.map(function (r) {
@@ -1653,81 +1827,193 @@ function openShutdownModal(id) {
   document.getElementById('shNote').value = editing ? (editing.note || '') : '';
   document.getElementById('shValveInput').value = '';
   document.getElementById('shDelBtn').style.display = editing ? 'block' : 'none';
+  renderBlockPicker();
   renderValvePicker();
   document.getElementById('shModal').classList.add('open');
 }
-function fillBlockSelect(currentName) {
-  var sel = document.getElementById('shBlock');
-  var blocks = sortedBlocks();
-  var opts = blocks.map(function (b) {
-    return '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>';
-  });
-  var known = blocks.some(function (b) { return b.name === currentName; });
-  if (currentName && !known) {
-    opts.push('<option value="__keep__">' + esc(currentName) + ' (기존 기록)</option>');
-  }
-  opts.push('<option value="__custom__">＋ 블록 직접 입력</option>');
-  sel.innerHTML = opts.join('');
-  if (currentName && !known) sel.value = '__keep__';
-  else if (currentName) {
-    var found = blocks.filter(function (b) { return b.name === currentName; })[0];
-    sel.value = found ? found.id : '';
-  } else if (blocks.length) {
-    sel.value = blocks[0].id;
-  } else {
-    sel.value = '__custom__';
-  }
-  onBlockChange(true);
+/* 담은 밸브(장바구니) 헬퍼 — 여러 블록의 밸브를 한 건에 누적 */
+function pendingHas(name) {
+  return (state.pendingValves || []).some(function (p) { return String(p.name) === String(name); });
 }
-function onBlockChange(keep) {
-  var sel = document.getElementById('shBlock').value;
-  document.getElementById('shBlockCustom').style.display = (sel === '__custom__') ? 'block' : 'none';
-  if (!keep) renderValvePicker();
-  else renderValvePicker();
+function pendingAdd(name, blockName, blockId) {
+  var n = String(name == null ? '' : name).trim();
+  if (!n || pendingHas(n)) return false;
+  state.pendingValves.push({ name: n, block: blockName || '', blockId: blockId || '' });
+  return true;
 }
-function currentBlockSel() {
-  var sel = document.getElementById('shBlock').value;
-  if (sel === '__custom__') {
-    return { blockId: '', blockName: (document.getElementById('shBlockCustom').value || '').trim() };
-  }
-  if (sel === '__keep__') {
-    var sh = shutdownById(document.getElementById('shEditId').value);
-    return { blockId: sh ? (sh.block_id || '') : '', blockName: sh ? sh.block_name : '', keep: true };
-  }
-  return { blockId: sel, blockName: blockNameOf(sel) };
-}
-function renderValvePicker() {
-  var sel = document.getElementById('shBlock').value;
-  var master = (sel === '__custom__' || sel === '__keep__') ? [] : valvesOfBlock(sel);
-  var el = document.getElementById('shValveMaster');
-  el.innerHTML = master.length ? master.map(function (v) {
-    var on = state.pendingValves.indexOf(v.name) >= 0;
-    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" onclick="toggleValveChip(' + jsa(v.name) + ')">' +
-      (on ? '✓ ' : '') + esc(v.name) + '</button>';
-  }).join('') : '<span class="muted-sm">' +
-    (sel === '__custom__' ? '직접 입력으로 밸브를 추가하세요.' : '이 블록에 등록된 밸브가 없습니다. 직접 입력해 추가하세요.') + '</span>';
-  var chips = document.getElementById('shValveChips');
-  chips.innerHTML = state.pendingValves.length ? state.pendingValves.map(function (n, i) {
-    return '<span class="selchip">' + esc(n) + '<button type="button" onclick="removeValveChip(' + i + ')">✕</button></span>';
-  }).join('') : '';
-}
-function toggleValveChip(name) {
-  var i = state.pendingValves.indexOf(name);
+function pendingToggle(name, blockName, blockId) {
+  var i = -1;
+  (state.pendingValves || []).forEach(function (p, k) { if (i < 0 && String(p.name) === String(name)) i = k; });
   if (i >= 0) state.pendingValves.splice(i, 1);
-  else state.pendingValves.push(name);
+  else pendingAdd(name, blockName, blockId);
+}
+function pendingRemoveAt(i) {
+  if (i >= 0 && i < (state.pendingValves || []).length) state.pendingValves.splice(i, 1);
+}
+/* 현재 선택된 블록 (없으면 첫 블록) */
+function pickBlockObj() {
+  var b = state.pickBlock ? blockById(state.pickBlock) : null;
+  if (b) return b;
+  var list = sortedBlocks();
+  return list.length ? list[0] : null;
+}
+function shortBlockLabel(name) {
+  var n = blockNumOf(name);
+  return n !== null ? String(n) : String(name || '');
+}
+/* 밸브명의 소속 블록 추론 ('2-2' → 2블록, 숫자 없으면 건의 블록) */
+function entryBlockFor(valveName, fallbackName, fallbackId) {
+  var n = valveBlockNum(valveName);
+  if (n !== null) {
+    var b = blockByNum(n);
+    return { block: n + '블록', blockId: b ? b.id : '' };
+  }
+  return { block: fallbackName || '', blockId: fallbackId || '' };
+}
+
+/* ---------- 모달: 블록 선택 그리드 ---------- */
+function renderBlockPicker() {
+  var grid = document.getElementById('shBlockGrid');
+  if (!grid) return;
+  var cur = pickBlockObj();
+  grid.innerHTML = sortedBlocks().map(function (b) {
+    var on = cur && String(cur.id) === String(b.id);
+    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-name="' + esc(b.name) + '"' +
+      ' onclick="pickBlock(' + jsa(b.id) + ')">' + esc(shortBlockLabel(b.name)) + '</button>';
+  }).join('');
+  var curEl = document.getElementById('shCurBlock');
+  if (curEl) curEl.textContent = cur ? cur.name : '블록 없음';
+  filterBlockPicker();
+}
+function filterBlockPicker() {
+  var el = document.getElementById('shBlockSearch');
+  var q = (el && el.value ? el.value : '').trim().replace(/블록/g, '').replace(/\s+/g, '');
+  var btns = document.querySelectorAll('#shBlockGrid .pchip');
+  var shown = 0;
+  btns.forEach(function (b) {
+    var t = String(b.getAttribute('data-name') || '').replace(/블록/g, '');
+    var hit = !q || t.indexOf(q) >= 0;
+    b.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  var empty = document.getElementById('shBlockEmpty');
+  if (empty) empty.style.display = shown ? 'none' : 'block';
+}
+function jumpToBlock() {
+  var raw = (document.getElementById('shBlockJump').value || '').replace(/[^0-9]/g, '');
+  if (!raw) { toast('블록 번호를 입력해 주세요.'); return; }
+  var num = parseInt(raw, 10);
+  var hit = blockByNum(num);
+  if (!hit) { toast(num + '블록이 없습니다.'); return; }
+  document.getElementById('shBlockSearch').value = '';
+  document.getElementById('shBlockJump').value = '';
+  state.pickBlock = hit.id;
+  renderBlockPicker();
   renderValvePicker();
 }
-function removeValveChip(i) {
-  state.pendingValves.splice(i, 1);
+function pickBlock(id) {
+  state.pickBlock = id || '';
+  var s = document.getElementById('shBlockSearch');
+  if (s) s.value = '';
+  renderBlockPicker();
+  renderValvePicker();
+}
+
+/* ---------- 모달: 선택 블록의 빠른 토글 · 마스터 · 담은 밸브 ---------- */
+function renderValvePicker() {
+  var cur = pickBlockObj();
+  var num = cur ? blockNumOf(cur.name) : null;
+  var quick = document.getElementById('shQuickSub');
+  if (quick) {
+    if (num === null) {
+      quick.innerHTML = '<span class="muted-sm">숫자 블록(예: 12블록)을 선택하면 -1 ~ -20 빠른 선택을 쓸 수 있습니다.</span>';
+    } else {
+      var h = '';
+      for (var i = 1; i <= 20; i++) {
+        h += '<button type="button" class="pchip' + (pendingHas(num + '-' + i) ? ' on' : '') +
+          '" onclick="toggleSubChip(' + i + ')">-' + i + '</button>';
+      }
+      quick.innerHTML = h;
+    }
+  }
+  var curEl = document.getElementById('shCurBlock');
+  if (curEl) curEl.textContent = cur ? cur.name : '블록 없음';
+  var master = cur ? valvesOfBlock(cur.id) : [];
+  var el = document.getElementById('shValveMaster');
+  if (el) {
+    el.innerHTML = master.length ? master.map(function (v) {
+      var on = pendingHas(v.name);
+      return '<button type="button" class="pchip' + (on ? ' on' : '') + '" onclick="toggleValveChip(' + jsa(v.name) + ')">' +
+        (on ? '✓ ' : '') + esc(v.name) + '</button>';
+    }).join('') : '<span class="muted-sm">' +
+      (cur ? '이 블록에 등록된 밸브가 없습니다. 서브번호나 밸브명을 직접 추가하세요.' : '블록 목록이 없습니다. 설정 탭에서 블록을 먼저 추가하세요.') + '</span>';
+  }
+  renderPendingChips();
+}
+function renderPendingChips() {
+  var box = document.getElementById('shValveChips');
+  if (!box) return;
+  var list = state.pendingValves || [];
+  box.innerHTML = list.length ? list.map(function (p, i) {
+    var tag = (p.block && valveBlockNum(p.name) === null) ? '<i class="chip-block">' + esc(p.block) + '</i>' : '';
+    return '<span class="selchip">' + esc(p.name) + tag +
+      '<button type="button" title="삭제" onclick="removePendingChip(' + i + ')">✕</button></span>';
+  }).join('') : '<span class="muted-sm">아직 담은 밸브가 없습니다. 블록을 고르고 -1 ~ -20 칩이나 밸브명으로 담으세요.</span>';
+  var hint = document.getElementById('shCartHint');
+  if (hint) {
+    var sum = summarizeBlocks(list);
+    hint.textContent = list.length + '개' + (sum ? ' · ' + sum : '') + ' — 다른 블록으로 옮겨 계속 담을 수 있습니다';
+  }
+}
+function toggleSubChip(sub) {
+  var cur = pickBlockObj();
+  var num = cur ? blockNumOf(cur.name) : null;
+  if (num === null) { toast('숫자 블록(예: 12블록)을 선택해 주세요.'); return; }
+  pendingToggle(num + '-' + sub, cur.name, cur.id);
+  renderValvePicker();
+}
+function addSubFromInput() {
+  var cur = pickBlockObj();
+  var num = cur ? blockNumOf(cur.name) : null;
+  if (num === null) { toast('숫자 블록(예: 12블록)을 선택해 주세요.'); return; }
+  var input = document.getElementById('shSubInput');
+  var raw = (input && input.value ? input.value : '').trim();
+  if (!raw) { toast('서브번호를 입력해 주세요.'); return; }
+  var added = 0;
+  raw.split(/[,\n、\s]+/).forEach(function (part) {
+    var s = part.replace(/[^0-9]/g, '');
+    if (!s) return;
+    if (pendingAdd(num + '-' + parseInt(s, 10), cur.name, cur.id)) added++;
+  });
+  input.value = '';
+  renderValvePicker();
+  if (!added) toast('이미 담긴 밸브입니다.');
+}
+function toggleValveChip(name) {
+  var cur = pickBlockObj();
+  pendingToggle(name, cur ? cur.name : '', cur ? cur.id : '');
+  renderValvePicker();
+}
+function removePendingChip(i) {
+  pendingRemoveAt(i);
   renderValvePicker();
 }
 function addValveFromInput() {
+  var cur = pickBlockObj();
   var input = document.getElementById('shValveInput');
-  var raw = (input.value || '').trim();
+  var raw = (input && input.value ? input.value : '').trim();
   if (!raw) return;
   raw.split(/[,\n、]/).forEach(function (part) {
     var n = part.trim();
-    if (n && state.pendingValves.indexOf(n) < 0) state.pendingValves.push(n);
+    if (!n) return;
+    var m = n.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) {
+      var num = parseInt(m[1], 10), sub = parseInt(m[2], 10);
+      var b = blockByNum(num);
+      pendingAdd(num + '-' + sub, b ? b.name : (num + '블록'), b ? b.id : '');
+    } else {
+      pendingAdd(n, cur ? cur.name : '', cur ? cur.id : '');
+    }
   });
   input.value = '';
   renderValvePicker();
@@ -1747,14 +2033,20 @@ async function saveShutdown() {
   var dt = document.getElementById('shDate').value;
   if (!dt) { toast('차단 일시를 선택해 주세요.'); return; }
   var shutdownAt = new Date(dt).toISOString();
-  var bsel = currentBlockSel();
-  if (!bsel.blockName) { toast('블록을 선택하거나 직접 입력해 주세요.'); return; }
-  var valves = state.pendingValves.slice();
-  if (!valves.length) { toast('차단할 밸브를 1개 이상 선택해 주세요.'); return; }
+  var entries = (state.pendingValves || []).slice();
+  if (!entries.length) { toast('차단할 밸브를 1개 이상 담아 주세요.'); return; }
+  var valves = entries.map(function (p) { return p.name; });
+  var blockName = summarizeBlocks(entries);
+  var blockIds = [];
+  entries.forEach(function (p) { if (p.blockId && blockIds.indexOf(p.blockId) < 0) blockIds.push(p.blockId); });
+  if (!blockName) {
+    var curB = pickBlockObj();
+    if (curB) { blockName = curB.name; blockIds = [curB.id]; }
+  }
+  if (!blockName) { toast('블록을 선택해 주세요.'); return; }
   var reason = (document.getElementById('shReason').value || '').trim() || '사유 미기재';
   var note = (document.getElementById('shNote').value || '').trim();
-  var blockId = bsel.blockId || '';
-  var blockName = bsel.blockName;
+  var blockId = blockIds.length === 1 ? blockIds[0] : '';
   var now = nowIso();
 
   try {
@@ -2445,9 +2737,12 @@ function initFromUrl() {
   var params = new URLSearchParams(location.search);
   var blk = params.get('block');
   if (blk) {
-    var name = blk;
+    var name = String(blk).trim();
+    var onlyNum = name.match(/^(\d+)$/);
+    if (onlyNum) name = parseInt(onlyNum[1], 10) + '블록';
+    if (!/블록$/.test(name) && /^\d+\s*$/.test(name.replace(/\s/g, ''))) name = name + '블록';
     var hit = (state.data.blocks || []).filter(function (b) {
-      return String(b.name).toLowerCase() === String(name).toLowerCase() || String(b.id) === String(name);
+      return String(b.name).toLowerCase() === name.toLowerCase() || String(b.id) === name;
     })[0];
     state.blockParam = hit ? hit.name : name;
     state.filters.block = state.blockParam;
@@ -2494,6 +2789,13 @@ window.__app = {
   openShutdownModal: openShutdownModal, saveShutdown: saveShutdown, closeShutdownModal: closeShutdownModal,
   toggleReopen: toggleReopen, statusOf: statusOf, filteredShutdowns: filteredShutdowns,
   toggleValveChip: toggleValveChip, addValveFromInput: addValveFromInput, setReason: setReason,
+  toggleSubChip: toggleSubChip, addSubFromInput: addSubFromInput, removePendingChip: removePendingChip,
+  pendingHas: pendingHas, pendingAdd: pendingAdd, pendingToggle: pendingToggle, pickBlock: pickBlock,
+  renderBlockPicker: renderBlockPicker, filterBlockPicker: filterBlockPicker, jumpToBlock: jumpToBlock,
+  summarizeBlocks: summarizeBlocks, shutdownMatchesBlock: shutdownMatchesBlock, blockFilterOptions: blockFilterOptions,
+  blockNumOf: blockNumOf, valveBlockNum: valveBlockNum, blockNumsInText: blockNumsInText, cmpBlocks: cmpBlocks,
+  blockByNum: blockByNum, blockByName: blockByName, entryBlockFor: entryBlockFor,
+  filterBlockMaster: filterBlockMaster, toggleBlockBody: toggleBlockBody, clearBlockSearch: clearBlockSearch,
   askDeleteLog: askDeleteLog, deleteLog: deleteLog, askDeleteShutdown: askDeleteShutdown, deleteShutdown: deleteShutdown,
   askConfirm: askConfirm, resolveConfirm: resolveConfirm,
   pickWorker: pickWorker, submitAuth: submitAuth, setWorker: setWorker, logoutWorker: logoutWorker,
