@@ -167,7 +167,8 @@
   .progress { height: 5px; background: #eef1f6; border-radius: 999px; overflow: hidden; margin: 7px 0 6px; }
   .progress i { display: block; height: 100%; background: var(--success); border-radius: 999px; transition: width 0.2s; }
   .sh-reason { font-size: 12.5px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
-  /* 밸브 목록: 모바일 390px 기준 3열 컴팩트 칩 그리드 */
+  /* 밸브 목록: 모바일 390px 기준 3열 컴팩트 칩 그리드
+     (데스크탑 1024px 이상은 아래 미디어쿼리에서 4열 고정) */
   .valve-list {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 6px; margin: 7px 0 2px;
@@ -190,11 +191,12 @@
     border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
   }
   .vc-body { flex: 1; min-width: 0; }
-  /* 개방 완료 타일: 2줄 컴팩트 (1줄: 체크 + 번호 + 안전원 / 2줄: 날짜·시간) */
-  .vc-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+  /* 개방 완료 타일: 체크 + 번호 + 안전원 / 날짜·시간
+     좁은 칸에서는 말줄임(...) 대신 줄바꿈으로 내용을 온전히 보여준다 */
+  .vc-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 4px; min-width: 0; }
   .vc-name {
     display: block; font-size: 12.5px; font-weight: 700; line-height: 1.2;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; overflow-wrap: anywhere;
   }
   .valve-chip.done { background: var(--success-soft); border-color: #a7f3d0; }
   .valve-chip.done .vc-name {
@@ -204,16 +206,16 @@
     color: #b91c1c;
   }
   .vc-by {
-    display: block; flex: 1 1 auto; min-width: 0;
+    display: block; flex: 0 1 auto; min-width: 0;
     font-size: 9.5px; font-weight: 700; color: #047857;
     line-height: 1.2; letter-spacing: -0.2px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; overflow-wrap: anywhere;
   }
-  .vc-by b, .vc-by span { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc-by b, .vc-by span { display: block; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
   .vc-time {
     display: block; margin-top: 1px; font-size: 9.5px; font-weight: 600;
     color: #047857; line-height: 1.15; letter-spacing: -0.1px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; overflow-wrap: anywhere;
   }
   .sh-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -803,6 +805,17 @@
     #fab { display: none !important; }
     #toast { bottom: 30px; }
     .desk-col-body { max-height: calc(100vh - 170px); }
+    /* 펼친 카드 밸브 타일: 데스크탑은 4열 고정.
+       좁은 칼럼(1024px)에서도 체크·밸브 번호·안전원·날짜·시간이
+       말줄임 없이 한 칸에 들어가도록 여백·간격·글자 크기를 다듬는다 */
+    .valve-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .valve-chip { padding: 5px 4px; gap: 3px; min-height: 36px; border-radius: 8px; }
+    .valve-chip input[type="checkbox"] { width: 14px; height: 14px; border-radius: 4px; margin-top: 0; }
+    .valve-chip input[type="checkbox"]:checked::after { left: 2.5px; top: -1px; width: 4px; height: 7px; border-width: 0 2px 2px 0; }
+    .vc-line { gap: 1px 3px; }
+    .vc-name { font-size: 11.5px; letter-spacing: -0.2px; }
+    .vc-by { font-size: 9px; letter-spacing: -0.3px; }
+    .vc-time { font-size: 9px; letter-spacing: -0.3px; }
     body.gate-active header,
     body.gate-active main,
     body.gate-active #fab,
