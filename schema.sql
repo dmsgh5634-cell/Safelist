@@ -226,20 +226,11 @@ grant select, insert, update, delete on public.valve_logs           to anon, aut
 grant select on public.valve_shutdown_status to anon, authenticated;
 
 -- ------------------------------------------------------------
--- 10. 기본 데이터 (작업자 / 블록 / 블록별 밸브)
+-- 10. 기본 데이터 (블록 / 블록별 밸브)
+--    · 작업자(valve_workers)는 예시 인물을 넣지 않습니다.
+--      앱의 2단계 입장 화면 또는 설정 탭에서 직접 등록하세요.
+--      (이름만 입력해도 등록되며 사번은 선택입니다)
 -- ------------------------------------------------------------
-insert into public.valve_workers (emp_no, name, active)
-select v.emp_no, v.name, true
-from (values
-  ('1001', '김소방'),
-  ('1002', '이안전'),
-  ('1003', '박점검')
-) as v(emp_no, name)
-where not exists (
-  select 1 from public.valve_workers w
-  where lower(w.emp_no) = lower(v.emp_no) or lower(w.name) = lower(v.name)
-);
-
 insert into public.valve_blocks (name, sort_order)
 select v.name, v.sort_order
 from (values
