@@ -186,9 +186,11 @@
     border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
   }
   .vc-body { flex: 1; min-width: 0; }
+  /* 개방 완료 타일: 2줄 컴팩트 (1줄: 체크 + 번호 + 안전원 / 2줄: 날짜·시간) */
+  .vc-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
   .vc-name {
-    display: block; font-size: 12.5px; font-weight: 700; line-height: 1.25;
-    word-break: keep-all; overflow-wrap: anywhere;
+    display: block; font-size: 12.5px; font-weight: 700; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .valve-chip.done { background: var(--success-soft); border-color: #a7f3d0; }
   .valve-chip.done .vc-name {
@@ -198,10 +200,17 @@
     color: #b91c1c;
   }
   .vc-by {
-    display: block; margin-top: 2px; font-size: 9.5px; font-weight: 600;
-    color: #047857; line-height: 1.2; letter-spacing: -0.2px;
+    display: block; flex: 1 1 auto; min-width: 0;
+    font-size: 9.5px; font-weight: 700; color: #047857;
+    line-height: 1.2; letter-spacing: -0.2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .vc-by b, .vc-by span { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc-time {
+    display: block; margin-top: 1px; font-size: 9.5px; font-weight: 600;
+    color: #047857; line-height: 1.15; letter-spacing: -0.1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .sh-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-top: 7px; padding-top: 7px; border-top: 1px solid #f1f4f9;
@@ -1953,14 +1962,15 @@ function renderShutdownCard(s) {
     html += '<div class="valve-list">';
     html += items.map(function (it) {
       var done = !!it.reopened;
-      return '<label class="valve-chip' + (done ? ' done' : '') + '" onclick="event.stopPropagation()">' +
+      return '<label class="valve-chip' + (done ? ' done' : '') + '" onclick="event.stopPropagation()"' +
+        (done ? ' title="' + esc(it.valve_name + ' · ' + (it.reopened_by_name || '안전원 미기재') + ' · ' + fmtShort(it.reopened_at)) + '"' : '') + '>' +
         '<input type="checkbox"' + (done ? ' checked' : '') + ' onchange="toggleReopen(' + jsa(it.id) + ')">' +
         '<span class="vc-body">' +
+        '<span class="vc-line">' +
         '<span class="vc-name">' + esc(it.valve_name) + '</span>' +
-        (done
-          ? ('<span class="vc-by"><b>' + esc(it.reopened_by_name || '안전원 미기재') + '</b>' +
-            '<span>' + fmtShort(it.reopened_at) + '</span></span>')
-          : '') +
+        (done ? '<b class="vc-by">' + esc(it.reopened_by_name || '안전원 미기재') + '</b>' : '') +
+        '</span>' +
+        (done ? '<span class="vc-time">' + fmtShort(it.reopened_at) + '</span>' : '') +
         '</span></label>';
     }).join('');
     if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
