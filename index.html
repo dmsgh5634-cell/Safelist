@@ -2196,7 +2196,10 @@ async function saveShutdown() {
         var plan = planValveSync(existing, valves);
         var added = plan.added;
         var removed = plan.remove;
-        var removedNames = uniqueNames(removed.map(function (r) { return r.valve_name; }));
+        var removedNames = uniqueNames(removed.map(function (r) { return r.valve_name; })
+          .filter(function (n) { return valves.indexOf(n) < 0; }));
+        var dupCleaned = uniqueNames(removed.map(function (r) { return r.valve_name; })
+          .filter(function (n) { return valves.indexOf(n) >= 0; }));
         await sbPatch('valve_shutdowns', editId, {
           block_id: blockId || null, block_name: blockName, reason: reason,
           shutdown_at: shutdownAt, note: note, updated_at: now
@@ -2212,6 +2215,7 @@ async function saveShutdown() {
         }
         removedForCheck = removed;
         var diff = diffText(before, after, added, removedNames);
+        if (dupCleaned.length) diff = (diff ? diff + ' · ' : '') + '중복 밸브 정리: ' + dupCleaned.join(', ');
         if (diff) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff });
       } else {
         var res = await sbInsert('valve_shutdowns', [{
@@ -2253,7 +2257,10 @@ async function saveShutdown() {
         var plan2 = planValveSync(exist2, valves);
         var added2 = plan2.added;
         var removed2 = plan2.remove;
-        var removedNames2 = uniqueNames(removed2.map(function (r) { return r.valve_name; }));
+        var removedNames2 = uniqueNames(removed2.map(function (r) { return r.valve_name; })
+          .filter(function (n) { return valves.indexOf(n) < 0; }));
+        var dupCleaned2 = uniqueNames(removed2.map(function (r) { return r.valve_name; })
+          .filter(function (n) { return valves.indexOf(n) >= 0; }));
         sh2.block_id = blockId;
         sh2.block_name = blockName;
         sh2.reason = reason;
@@ -2270,6 +2277,7 @@ async function saveShutdown() {
           });
         });
         var diff2 = diffText(before2, after2, added2, removedNames2);
+        if (dupCleaned2.length) diff2 = (diff2 ? diff2 + ' · ' : '') + '중복 밸브 정리: ' + dupCleaned2.join(', ');
         if (diff2) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff2 });
       } else {
         var id = uid();
