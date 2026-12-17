@@ -393,6 +393,16 @@
   }
   .pchip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
   .pchip.reason.on { background: #b91c1c; border-color: #b91c1c; }
+  /* 이미 다른 차단 건에서 차단 중(미개방)인 밸브 칩 — 담을 수 없음(누르면 안내 토스트) */
+  .pchip.blocked {
+    background: #f8fafc; border: 1px dashed #e2e8f0; color: #cbd5e1; cursor: not-allowed;
+  }
+  .pchip.blocked .chip-badge {
+    font-style: normal; font-size: 9px; font-weight: 800; color: #dc2626;
+    margin-left: 3px; vertical-align: 1px;
+  }
+  .selchip.blocked { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .selchip.blocked button { background: #fee2e2; color: #b91c1c; }
   /* 업체명 빠른 선택 칩: 업체명 입력칸 바로 아래 (기존 업체는 초록으로 강조) */
   .vendor-quick { margin: 6px 0 0; gap: 5px; }
   .vendor-quick .pchip {
@@ -808,7 +818,7 @@
       <div id="shBlockEmpty" class="muted-sm" style="display:none; padding:4px 2px">일치하는 블록이 없습니다.</div>
     </div>
     <div class="field">
-      <label>선택 블록 밸브 <span class="muted-sm">— <b id="shCurBlock">-</b></span></label>
+      <label>선택 블록 밸브 <span class="muted-sm">— <b id="shCurBlock">-</b> · 회색 점선 <b>차단중</b> 칩은 다른 차단 건에 담겨 있어 담을 수 없습니다</span></label>
       <div id="shQuickSub" class="chip-pick"></div>
       <div class="inline-add" style="margin-bottom:6px">
         <input id="shSubInput" type="text" inputmode="numeric" placeholder="서브번호 직접 입력 (예: 5)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSubFromInput();}" />
@@ -1034,6 +1044,7 @@ var state = {
   logFilter: 'all',
   logWorker: 'all',
   pendingValves: [],
+  blockedIdx: null,    /* 모달을 열 때 만든 '다른 건에서 차단 중인 밸브' 색인 (중복 등록 방지) */
   reasonAuto: '',      /* 신규 등록 모달에서 사유 칸에 자동으로 채운 블록명 (직접 수정 여부 판별용) */
   pickBlock: '',
   blockParam: '',
@@ -3126,6 +3137,8 @@ function openShutdownModal(id) {
   document.getElementById('shSubInput').value = '';
 
   state.pendingValves = [];
+  /* 다른 건에서 차단 중인 밸브 색인 — 자기 건(수정 중인 id)은 제외 */
+  state.blockedIdx = buildBlockedValveIndex(editing ? editing.id : '');
   if (editing) {
     var seenPend = {};
     itemsOf(editing.id).forEach(function (i) {
@@ -3202,6 +3215,125 @@ function entryBlockFor(valveName, fallbackName, fallbackId) {
   return { block: fallbackName || '', blockId: fallbackId || '' };
 }
 
+/* ---------- 다른 건에서 차단 중(미개방)인 밸브 중복 등록 방지 ----------
+   · state.data.shutdowns 의 '다른' 차단 건(수정 중인 자기 건 제외, HXD1: 고장 마커 행 제외)에
+     담겨 있으면서 아직 개방되지 않은 밸브는 새 차단 건에 다시 담을 수 없다.
+   · 개방 완료(reopened === true / is_open === true) 항목은 다시 차단 등록할 수 있다.
+   · 판단 기준은 블록 + 밸브 번호('30-1')를 정규화해 매칭한다(블록명·밸브명 공백/선행 0 무시). */
+
+/* 밸브명 비교 키: ' 030 - 01 ' → '30-1', 그 밖의 이름은 공백만 정리 */
+function valveNameKey(name) {
+  var s = String(name == null ? '' : name).trim().replace(/\s+/g, ' ');
+  var m = s.match(/^(\d+)\s*-\s*(\d+)$/);
+  return m ? (parseInt(m[1], 10) + '-' + parseInt(m[2], 10)) : s;
+}
+/* 숫자 밸브('30-1')의 서브 번호, 숫자 형식이 아니면 '' */
+function valveNumPart(name) {
+  var s = String(name == null ? '' : name).trim();
+  var m = s.match(/^(\d+)\s*-\s*(\d+)$/);
+  return m ? String(parseInt(m[2], 10)) : '';
+}
+/* 이 밸브 항목이 개방 완료인가 */
+function valveIsOpen(it) {
+  return !!(it && (it.reopened === true || it.is_open === true));
+}
+/* 밸브 마스터에서 이름으로 찾기 */
+function masterValveByName(name) {
+  var key = valveNameKey(name);
+  var hit = null;
+  (state.data.valves || []).forEach(function (v) {
+    if (hit || !v) return;
+    if (valveNameKey(v.name) === key) hit = v;
+  });
+  return hit;
+}
+/* 밸브가 속한 블록: ① 밸브명 앞자리('2-2') ② 밸브 마스터 ③ 차단 건의 block_id/block_name */
+function valveBlockRefOf(valveName, fallbackName, fallbackId) {
+  var n = valveBlockNum(valveName);
+  if (n !== null) {
+    var b = blockByNum(n);
+    return { num: n, blockId: b ? String(b.id) : '', name: b ? String(b.name) : (n + '블록') };
+  }
+  var mv = masterValveByName(valveName);
+  if (mv && mv.block_id) {
+    var mb = blockById(mv.block_id);
+    if (mb) return { num: blockNumOf(mb.name), blockId: String(mb.id), name: String(mb.name) };
+  }
+  var fb = null;
+  if (fallbackId) fb = blockById(fallbackId);
+  if (!fb && fallbackName) fb = blockByName(fallbackName);
+  if (fb) return { num: blockNumOf(fb.name), blockId: String(fb.id), name: String(fb.name) };
+  return { num: blockNumOf(fallbackName), blockId: fallbackId ? String(fallbackId) : '', name: String(fallbackName || '') };
+}
+/* 다른 건에서 차단 중인 밸브 색인. editId 를 주면 그 건(자기 자신)은 제외한다. */
+function buildBlockedValveIndex(editId) {
+  var idx = { keys: {}, list: [] };
+  (state.data.shutdowns || []).forEach(function (s) {
+    if (!s || !s.id) return;
+    if (editId && String(s.id) === String(editId)) return;   /* 자기 건 수정 허용 */
+    if (isHydRow(s)) return;                                  /* 소화전 고장 행 제외 */
+    itemsOf(s.id).forEach(function (it) {
+      if (!it || valveIsOpen(it)) return;                     /* 개방 완료 밸브는 다시 차단 가능 */
+      var vname = String(it.valve_name == null ? '' : it.valve_name).trim();
+      if (!vname) return;
+      var ref = valveBlockRefOf(vname, s.block_name, s.block_id);
+      var vk = valveNameKey(vname);
+      var sub = valveNumPart(vname);
+      if (sub) {
+        /* 숫자 밸브는 이름에 블록이 들어 있어 키 하나로 정확히 매칭된다. */
+        idx.keys['V:' + vk] = vname;
+        if (ref.num !== null && ref.num !== undefined) idx.keys['N:' + ref.num + '|' + sub] = vname;
+      } else if (ref.num !== null && ref.num !== undefined) {
+        idx.keys['P:' + ref.num + '|' + vk] = vname;
+      }
+      if (ref.blockId) idx.keys['B:' + ref.blockId + '|' + vk] = vname;
+      if (idx.list.indexOf(vname) < 0) idx.list.push(vname);
+    });
+  });
+  return idx;
+}
+/* 모달에서 보는 후보 밸브의 블록 — 고른 블록을 먼저 믿고, 없으면 밸브 마스터를 본다. */
+function candidateBlockRef(valveName, blockName, blockId) {
+  var n = valveBlockNum(valveName);
+  if (n !== null) {
+    var b = blockByNum(n);
+    return { num: n, blockId: b ? String(b.id) : '', name: b ? String(b.name) : (n + '블록') };
+  }
+  var fb = null;
+  if (blockId) fb = blockById(blockId);
+  if (!fb && blockName) fb = blockByName(blockName);
+  if (fb) return { num: blockNumOf(fb.name), blockId: String(fb.id), name: String(fb.name) };
+  var mv = masterValveByName(valveName);
+  if (mv && mv.block_id) {
+    var mb = blockById(mv.block_id);
+    if (mb) return { num: blockNumOf(mb.name), blockId: String(mb.id), name: String(mb.name) };
+  }
+  return { num: blockNumOf(blockName), blockId: blockId ? String(blockId) : '', name: String(blockName || '') };
+}
+/* 후보 밸브가 다른 건에서 차단 중이면 그 밸브명(표시용)을, 아니면 '' */
+function blockedValveHit(idx, valveName, blockName, blockId) {
+  if (!idx || !valveName) return '';
+  var vk = valveNameKey(valveName);
+  var sub = valveNumPart(valveName);
+  if (sub && idx.keys['V:' + vk]) return idx.keys['V:' + vk];
+  var ref = candidateBlockRef(valveName, blockName, blockId);
+  if (sub) {
+    if (ref.num !== null && ref.num !== undefined && idx.keys['N:' + ref.num + '|' + sub]) {
+      return idx.keys['N:' + ref.num + '|' + sub];
+    }
+  } else if (ref.num !== null && ref.num !== undefined && idx.keys['P:' + ref.num + '|' + vk]) {
+    return idx.keys['P:' + ref.num + '|' + vk];
+  }
+  if (ref.blockId && idx.keys['B:' + ref.blockId + '|' + vk]) return idx.keys['B:' + ref.blockId + '|' + vk];
+  return '';
+}
+/* "이미 차단 중인 밸브입니다(30-1)" 안내 */
+function blockedToast(names) {
+  if (!names || !names.length) return;
+  var shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) : '');
+  toast('이미 차단 중인 밸브입니다(' + shown + ')');
+}
+
 /* ---------- 모달: 블록 선택 그리드 ---------- */
 function renderBlockPicker() {
   var grid = document.getElementById('shBlockGrid');
@@ -3261,8 +3393,13 @@ function renderValvePicker() {
     } else {
       var h = '';
       for (var i = 1; i <= 30; i++) {
-        h += '<button type="button" class="pchip' + (pendingHas(num + '-' + i) ? ' on' : '') +
-          '" onclick="toggleSubChip(' + i + ')">-' + i + '</button>';
+        var subName = num + '-' + i;
+        var subOn = pendingHas(subName);
+        var subHit = subOn ? '' : blockedValveHit(state.blockedIdx, subName, cur.name, cur.id);
+        h += '<button type="button" class="pchip' + (subOn ? ' on' : '') + (subHit ? ' blocked' : '') + '"' +
+          (subHit ? ' aria-disabled="true" title="' + esc('이미 차단 중인 밸브입니다(' + subHit + ')') + '"' : '') +
+          ' onclick="toggleSubChip(' + i + ')">-' + i +
+          (subHit ? '<i class="chip-badge">차단중</i>' : '') + '</button>';
       }
       quick.innerHTML = h;
     }
@@ -3274,8 +3411,11 @@ function renderValvePicker() {
   if (el) {
     el.innerHTML = master.length ? master.map(function (v) {
       var on = pendingHas(v.name);
-      return '<button type="button" class="pchip' + (on ? ' on' : '') + '" onclick="toggleValveChip(' + jsa(v.name) + ')">' +
-        (on ? '✓ ' : '') + esc(v.name) + '</button>';
+      var hit = on ? '' : blockedValveHit(state.blockedIdx, v.name, cur ? cur.name : '', cur ? cur.id : '');
+      return '<button type="button" class="pchip' + (on ? ' on' : '') + (hit ? ' blocked' : '') + '"' +
+        (hit ? ' aria-disabled="true" title="' + esc('이미 차단 중인 밸브입니다(' + hit + ')') + '"' : '') +
+        ' onclick="toggleValveChip(' + jsa(v.name) + ')">' +
+        (on ? '✓ ' : '') + esc(v.name) + (hit ? '<i class="chip-badge">차단중</i>' : '') + '</button>';
     }).join('') : '<span class="muted-sm">' +
       (cur ? '이 블록에 등록된 밸브가 없습니다. 서브번호나 밸브명을 직접 추가하세요.' : '블록 목록이 없습니다. 설정 탭에서 블록을 먼저 추가하세요.') + '</span>';
   }
@@ -3287,7 +3427,9 @@ function renderPendingChips() {
   var list = state.pendingValves || [];
   box.innerHTML = list.length ? list.map(function (p, i) {
     var tag = (p.block && valveBlockNum(p.name) === null) ? '<i class="chip-block">' + esc(p.block) + '</i>' : '';
-    return '<span class="selchip">' + esc(p.name) + tag +
+    var hit = blockedValveHit(state.blockedIdx, p.name, p.block, p.blockId);
+    return '<span class="selchip' + (hit ? ' blocked' : '') + '"' +
+      (hit ? ' title="' + esc('이미 차단 중인 밸브입니다(' + hit + ')') + '"' : '') + '>' + esc(p.name) + tag +
       '<button type="button" title="삭제" onclick="removePendingChip(' + i + ')">✕</button></span>';
   }).join('') : '<span class="muted-sm">아직 담은 밸브가 없습니다. 블록을 고르고 -1 ~ -30 칩이나 밸브명으로 담으세요.</span>';
   var hint = document.getElementById('shCartHint');
@@ -3300,7 +3442,12 @@ function toggleSubChip(sub) {
   var cur = pickBlockObj();
   var num = cur ? blockNumOf(cur.name) : null;
   if (num === null) { toast('숫자 블록(예: 12블록)을 선택해 주세요.'); return; }
-  pendingToggle(num + '-' + sub, cur.name, cur.id);
+  var name = num + '-' + sub;
+  if (!pendingHas(name)) {
+    var hit = blockedValveHit(state.blockedIdx, name, cur.name, cur.id);
+    if (hit) { blockedToast([hit]); renderValvePicker(); return; }
+  }
+  pendingToggle(name, cur.name, cur.id);
   renderValvePicker();
 }
 function addSubFromInput() {
@@ -3310,17 +3457,33 @@ function addSubFromInput() {
   var input = document.getElementById('shSubInput');
   var raw = (input && input.value ? input.value : '').trim();
   if (!raw) { toast('서브번호를 입력해 주세요.'); return; }
-  var added = 0, dups = [];
+  var added = 0, dups = [], blocked = [];
   raw.split(/[,\n、\s]+/).forEach(function (part) {
-    var s = part.replace(/[^0-9]/g, '');
+    var s = String(part || '').trim();
     if (!s) return;
-    var name = num + '-' + parseInt(s, 10);
+    var name = '', bName = cur.name, bId = cur.id;
+    var full = s.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (full) {
+      /* '30-1' 처럼 블록까지 적은 경우 그 블록 기준으로 담는다. */
+      var fnum = parseInt(full[1], 10), fsub = parseInt(full[2], 10);
+      var fb = blockByNum(fnum);
+      name = fnum + '-' + fsub;
+      bName = fb ? fb.name : (fnum + '블록');
+      bId = fb ? fb.id : '';
+    } else {
+      var digits = s.replace(/[^0-9]/g, '');
+      if (!digits) return;
+      name = num + '-' + parseInt(digits, 10);
+    }
     if (pendingHas(name)) { dups.push(name); return; }
-    if (pendingAdd(name, cur.name, cur.id)) added++;
+    var hit = blockedValveHit(state.blockedIdx, name, bName, bId);
+    if (hit) { if (blocked.indexOf(hit) < 0) blocked.push(hit); return; }
+    if (pendingAdd(name, bName, bId)) added++;
   });
   input.value = '';
   renderValvePicker();
   if (dups.length) dupToast(dups);
+  if (blocked.length) blockedToast(blocked);
 }
 /* 이미 담긴 밸브를 다시 담으려 할 때 짧게 알린다. */
 function dupToast(names) {
@@ -3330,6 +3493,10 @@ function dupToast(names) {
 }
 function toggleValveChip(name) {
   var cur = pickBlockObj();
+  if (!pendingHas(name)) {
+    var hit = blockedValveHit(state.blockedIdx, name, cur ? cur.name : '', cur ? cur.id : '');
+    if (hit) { blockedToast([hit]); renderValvePicker(); return; }
+  }
   pendingToggle(name, cur ? cur.name : '', cur ? cur.id : '');
   renderValvePicker();
 }
@@ -3342,25 +3509,28 @@ function addValveFromInput() {
   var input = document.getElementById('shValveInput');
   var raw = (input && input.value ? input.value : '').trim();
   if (!raw) return;
-  var dups = [];
+  var dups = [], blocked = [];
   raw.split(/[,\n、]/).forEach(function (part) {
     var n = part.trim();
     if (!n) return;
     var m = n.match(/^(\d+)\s*-\s*(\d+)$/);
+    var name = n, bName = cur ? cur.name : '', bId = cur ? cur.id : '';
     if (m) {
       var num = parseInt(m[1], 10), sub = parseInt(m[2], 10);
       var b = blockByNum(num);
-      var name = num + '-' + sub;
-      if (pendingHas(name)) { dups.push(name); return; }
-      pendingAdd(name, b ? b.name : (num + '블록'), b ? b.id : '');
-    } else {
-      if (pendingHas(n)) { dups.push(n); return; }
-      pendingAdd(n, cur ? cur.name : '', cur ? cur.id : '');
+      name = num + '-' + sub;
+      bName = b ? b.name : (num + '블록');
+      bId = b ? b.id : '';
     }
+    if (pendingHas(name)) { dups.push(name); return; }
+    var hit = blockedValveHit(state.blockedIdx, name, bName, bId);
+    if (hit) { if (blocked.indexOf(hit) < 0) blocked.push(hit); return; }
+    pendingAdd(name, bName, bId);
   });
   input.value = '';
   renderValvePicker();
   if (dups.length) dupToast(dups);
+  if (blocked.length) blockedToast(blocked);
 }
 /* 차단 사유 빠른 선택: 입력칸이 비어 있으면 채우고, 이미 글씨가 있으면 뒤에 이어 붙인다.
    같은 문구가 이미 들어 있으면 중복으로 붙이지 않는다. */
@@ -3540,6 +3710,19 @@ async function saveShutdown() {
   var entries = (state.pendingValves || []).slice();
   if (!entries.length) { toast('차단할 밸브를 1개 이상 담아 주세요.'); return; }
   var valves = entries.map(function (p) { return p.name; });
+  /* 저장 직전 재검증 — 다른 건에서 차단 중인 밸브가 담겨 있으면 저장하지 않는다. */
+  var blockedNow = buildBlockedValveIndex(editId);
+  var blockedHits = [];
+  entries.forEach(function (p) {
+    var hit = blockedValveHit(blockedNow, p.name, p.block, p.blockId);
+    if (hit && blockedHits.indexOf(hit) < 0) blockedHits.push(hit);
+  });
+  if (blockedHits.length) {
+    state.blockedIdx = blockedNow;
+    blockedToast(blockedHits);
+    renderValvePicker();
+    return;
+  }
   var blockName = summarizeBlocks(entries);
   var blockIds = [];
   entries.forEach(function (p) { if (p.blockId && blockIds.indexOf(p.blockId) < 0) blockIds.push(p.blockId); });
@@ -4635,6 +4818,9 @@ window.__app = {
   reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
   blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
+  valveNameKey: valveNameKey, valveNumPart: valveNumPart, valveIsOpen: valveIsOpen,
+  masterValveByName: masterValveByName, valveBlockRefOf: valveBlockRefOf, candidateBlockRef: candidateBlockRef,
+  buildBlockedValveIndex: buildBlockedValveIndex, blockedValveHit: blockedValveHit, blockedToast: blockedToast,
   toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage,
   renderBlocks: renderBlocks, renderBlockMasterCard: renderBlockMasterCard,
   /* 소화전 고장 */
