@@ -120,6 +120,7 @@
   }
   select { appearance: none; background-image: none; }
   .range-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .range-row > .field { margin-bottom: 0; }
   .toggle-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
@@ -140,7 +141,7 @@
   /* ---------- 차단 카드 ---------- */
   .sh-card {
     background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--danger);
-    border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
+    border-radius: var(--radius); padding: 10px; margin-bottom: 8px;
     box-shadow: 0 1px 3px rgba(16,24,40,0.04);
   }
   .sh-card.partial { border-left-color: #f59e0b; }
@@ -151,55 +152,58 @@
     background: var(--primary); color: #fff; font-size: 11.5px; font-weight: 800;
     padding: 3px 8px; border-radius: 7px; white-space: nowrap;
   }
-  .sh-date { font-size: 11.5px; color: var(--muted); font-weight: 600; }
   .status-badge {
     font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
     background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line);
   }
   .status-badge.partial { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
   .status-badge.all { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
-  .progress { height: 5px; background: #eef1f6; border-radius: 999px; overflow: hidden; margin: 9px 0 8px; }
+  .progress { height: 5px; background: #eef1f6; border-radius: 999px; overflow: hidden; margin: 7px 0 6px; }
   .progress i { display: block; height: 100%; background: var(--success); border-radius: 999px; transition: width 0.2s; }
-  .sh-reason { font-size: 13px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
-  .sh-note { font-size: 11.5px; color: var(--muted); margin-top: 3px; word-break: keep-all; }
-  .valve-list { margin: 9px 0 4px; border-top: 1px dashed var(--border); }
-  .valve-row {
-    display: flex; align-items: center; gap: 9px;
-    padding: 8px 2px; border-bottom: 1px solid #f1f4f9; cursor: pointer;
+  .sh-reason { font-size: 12.5px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
+  /* 밸브 목록: 모바일 390px 기준 3열 컴팩트 칩 그리드 */
+  .valve-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: 6px; margin: 7px 0 2px;
   }
-  .valve-row:last-child { border-bottom: none; }
-  .valve-row input[type="checkbox"] {
+  .valve-chip {
+    display: flex; align-items: flex-start; gap: 6px;
+    min-height: 40px; padding: 6px 8px;
+    border: 1px solid var(--border); border-radius: 10px; background: #fbfcfe;
+    cursor: pointer; -webkit-user-select: none; user-select: none;
+  }
+  .valve-chip:active { filter: brightness(0.97); }
+  .valve-chip input[type="checkbox"] {
     appearance: none; -webkit-appearance: none;
-    width: 21px; height: 21px; border: 2px solid #c7d0de; border-radius: 6px;
-    background: #fff; flex-shrink: 0; margin: 0; position: relative; cursor: pointer;
+    width: 18px; height: 18px; border: 2px solid #c7d0de; border-radius: 5px;
+    background: #fff; flex-shrink: 0; margin: 1px 0 0; position: relative; cursor: pointer;
   }
-  .valve-row input[type="checkbox"]:checked { background: var(--success); border-color: var(--success); }
-  .valve-row input[type="checkbox"]:checked::after {
-    content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;
+  .valve-chip input[type="checkbox"]:checked { background: var(--success); border-color: var(--success); }
+  .valve-chip input[type="checkbox"]:checked::after {
+    content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 9px;
     border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
   }
-  .valve-body { flex: 1; min-width: 0; }
-  .valve-name {
-    display: block; font-size: 13.5px; font-weight: 700; word-break: keep-all; line-height: 1.3;
+  .vc-body { flex: 1; min-width: 0; }
+  .vc-name {
+    display: block; font-size: 12.5px; font-weight: 700; line-height: 1.25;
+    word-break: keep-all; overflow-wrap: anywhere;
   }
-  .valve-row.done .valve-name {
+  .valve-chip.done { background: var(--success-soft); border-color: #a7f3d0; }
+  .valve-chip.done .vc-name {
     text-decoration: line-through;
     text-decoration-color: #dc2626;
     text-decoration-thickness: 2px;
     color: #b91c1c;
   }
-  .valve-meta { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  .valve-row.done .valve-meta { color: var(--success); }
-  .valve-state {
-    font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-    background: var(--danger-soft); color: var(--danger); flex-shrink: 0;
+  .vc-by {
+    display: block; margin-top: 2px; font-size: 9.5px; font-weight: 600;
+    color: #047857; line-height: 1.15; letter-spacing: -0.2px;
+    word-break: keep-all; overflow-wrap: anywhere;
   }
-  .valve-row.done .valve-state { background: var(--success-soft); color: var(--success); }
   .sh-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f4f9;
+    margin-top: 7px; padding-top: 7px; border-top: 1px solid #f1f4f9;
   }
-  .sh-who { font-size: 10.5px; color: var(--muted); }
   .sh-actions { display: flex; gap: 6px; }
   .mini-btn {
     border: 1px solid var(--border); background: #f8fafc; color: var(--primary);
@@ -368,14 +372,41 @@
   }
   .block-grid .pchip { padding: 7px 2px; text-align: center; font-size: 12.5px; }
 
-  /* ---------- 부분 개방 표시 ---------- */
-  .valve-open {
-    display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
-    font-size: 11px; font-weight: 700; color: #065f46; background: var(--success-soft);
-    border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 9px;
+  /* ---------- 카드: 한 줄 요약(접힘) / 탭하면 펼침 ---------- */
+  .sh-card { cursor: pointer; }
+  .sh-card:active { filter: brightness(0.995); }
+  .sh-card.open { box-shadow: 0 2px 10px rgba(16,24,40,0.09); }
+  .sh-head { align-items: center; }
+  .sh-reason-inline {
+    font-size: 12.5px; font-weight: 700; min-width: 0; word-break: keep-all; flex: 1 1 auto;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .valve-open b { font-weight: 800; color: #064e3b; }
-  .sh-who b { color: var(--primary); font-weight: 800; }
+  .sh-caret { font-size: 10px; color: #94a3b8; flex-shrink: 0; transition: transform 0.15s; }
+  .sh-card.open .sh-caret { transform: rotate(180deg); }
+  .sh-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
+  .sh-vsum {
+    font-size: 11.5px; font-weight: 600; color: #4b5563; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sh-vcnt { font-size: 10.5px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+  .sh-by {
+    font-size: 10.5px; color: var(--muted); min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sh-vendor-chip {
+    display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; max-width: 45%;
+    font-size: 10px; font-weight: 800; color: #047857; background: var(--success-soft);
+    border: 1px solid #a7f3d0; border-radius: 999px; padding: 1px 7px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sh-detail {
+    display: grid; gap: 3px; margin-top: 7px; padding-top: 7px;
+    border-top: 1px dashed var(--border);
+  }
+  .dt-row { display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; line-height: 1.4; }
+  .dt-row > span { flex-shrink: 0; width: 70px; color: var(--muted); font-weight: 700; }
+  .dt-row > b { font-weight: 600; color: #374151; word-break: keep-all; overflow-wrap: anywhere; }
+  .sh-actions { display: flex; gap: 6px; margin-left: auto; }
 
   /* ---------- 설정: 블록 · 밸브 마스터 ---------- */
   .bm-wrap {
@@ -399,7 +430,9 @@
   .auth-who .emp { font-size: 11px; color: var(--muted); font-weight: 600; }
   .modal-msg { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-bottom: 12px; }
   .confirm-msg-box { font-size: 13px; line-height: 1.6; color: #374151; margin-bottom: 14px; word-break: keep-all; }
-  #confirmOk.danger { background: var(--danger); }
+  /* 확인 모달의 삭제 버튼: 빨간 배경 위에서도 '삭제'가 보이도록 흰 글씨 고정 */
+  #confirmOk.danger { background: var(--danger); color: #fff !important; border: none; }
+  #confirmOk.danger:active { filter: brightness(0.92); }
 
   /* ---------- toast ---------- */
   #toast {
@@ -601,6 +634,16 @@
       <div id="shReasonQuick" class="chip-pick"></div>
       <input id="shReason" type="text" placeholder="예: 소방 배관 수리" />
     </div>
+    <div class="range-row">
+      <div class="field">
+        <label>업체명 <span class="muted-sm">(선택)</span></label>
+        <input id="shVendor" type="text" placeholder="예: 한빛소방" />
+      </div>
+      <div class="field">
+        <label>업체 담당자 <span class="muted-sm">(선택)</span></label>
+        <input id="shVendorContact" type="text" placeholder="예: 김철수" />
+      </div>
+    </div>
     <div class="field">
       <label>메모 (선택)</label>
       <input id="shNote" type="text" placeholder="예: 소방서 통보 완료, 2시간 내 복구 예정" />
@@ -702,6 +745,7 @@ var state = {
   pickBlock: '',
   blockParam: '',
   doneOpen: false,
+  expandedIds: {},
   liveError: '',
   viewOnly: false
 };
@@ -936,6 +980,34 @@ function workerText(name, emp) {
   if (!name && !emp) return '-';
   if (!name) return String(emp);
   return emp ? (name + '(' + emp + ')') : name;
+}
+/* ---------------- 메모(note) 필드에 업체 정보 함께 저장 · 스키마 변경 없이 호환 ----------------
+   · 업체 정보가 없으면 예전처럼 순수 메모 문자열을 그대로 저장한다.
+   · 업체 정보가 있으면 'vnote1:' 접두어 + JSON 으로 저장하고 읽을 때 해석한다.
+   · 접두어가 없거나 JSON 이 깨진 값은 통째로 메모로 취급한다(기존 운영 데이터 보존). */
+var NOTE_PREFIX = 'vnote1:';
+function parseNote(raw) {
+  var out = { vendor: '', vendor_contact: '', memo: '' };
+  var s = String(raw == null ? '' : raw);
+  if (s.indexOf(NOTE_PREFIX) !== 0) { out.memo = s; return out; }
+  try {
+    var o = JSON.parse(s.slice(NOTE_PREFIX.length));
+    if (o && typeof o === 'object') {
+      out.vendor = String(o.vendor || '');
+      out.vendor_contact = String(o.vendor_contact || o.vendorContact || '');
+      out.memo = String(o.memo || '');
+      return out;
+    }
+  } catch (e) {}
+  out.memo = s;
+  return out;
+}
+function buildNote(vendor, vendorContact, memo) {
+  var v = String(vendor == null ? '' : vendor).trim();
+  var c = String(vendorContact == null ? '' : vendorContact).trim();
+  var m = String(memo == null ? '' : memo).trim();
+  if (!v && !c) return m;
+  return NOTE_PREFIX + JSON.stringify({ vendor: v, vendor_contact: c, memo: m });
 }
 function isUnlocked() {
   try { return localStorage.getItem(LS.unlock) === '1'; } catch (e) { return false; }
@@ -1496,41 +1568,75 @@ function setFilter(key, val) {
 function renderShutdownCard(s) {
   var st = statusOf(s.id);
   var items = itemsOf(s.id);
+  var nt = parseNote(s.note);
+  var open = !!(state.expandedIds && state.expandedIds[String(s.id)]);
   var cls = st.key === 'all' ? 'is-done' : (st.key === 'partial' ? 'partial' : '');
-  var html = '<div class="sh-card ' + cls + '">';
+  if (open) cls += ' open';
+  var names = items.map(function (i) { return i.valve_name; });
+  var vsum = names.length
+    ? (names.slice(0, 4).join(', ') + (names.length > 4 ? ' 외 ' + (names.length - 4) : ''))
+    : '등록된 밸브 없음';
+  /* 요약(접힘) 카드: 블록·사유·상태 · 밸브 요약 · 등록자/시간 · 펼침 화살표 */
+  var html = '<div class="sh-card ' + cls + '" onclick="toggleCardExpand(' + jsa(s.id) + ')">';
   html += '<div class="sh-head"><div class="sh-title">' +
     '<span class="block-badge">' + esc(s.block_name) + '</span>' +
-    '<span class="sh-date">' + fmtDateTime(s.shutdown_at) + ' 차단</span>' +
-    '</div><span class="status-badge ' + st.key + '">' + st.text + '</span></div>';
-  html += '<div class="progress"><i style="width:' + st.pct + '%"></i></div>';
-  html += '<div class="sh-reason">🛠 ' + esc(s.reason || '사유 미기재') + '</div>';
-  if (s.note) html += '<div class="sh-note">📝 ' + esc(s.note) + '</div>';
-  html += '<div class="valve-list">';
-  html += items.map(function (it) {
-    var done = !!it.reopened;
-    return '<label class="valve-row' + (done ? ' done' : '') + '">' +
-      '<input type="checkbox"' + (done ? ' checked' : '') + ' onchange="toggleReopen(' + jsa(it.id) + ')">' +
-      '<span class="valve-body">' +
-      '<span class="valve-name">' + esc(it.valve_name) + '</span>' +
-      (done
-        ? ('<span class="valve-open">👤 <b>' + esc(it.reopened_by_name || '작업자 미기재') + '</b>' +
-          (it.reopened_by_emp_no ? ' <span class="muted-sm">(' + esc(it.reopened_by_emp_no) + ')</span>' : '') +
-          ' · ' + fmtShort(it.reopened_at) + ' 개방</span>')
-        : '<span class="valve-meta">차단 중 — 개방하면 작업자·일시가 기록됩니다</span>') +
-      '</span>' +
-      '<span class="valve-state">' + (done ? '개방' : '차단') + '</span>' +
-      '</label>';
-  }).join('');
-  if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
-  html += '</div>';
-  html += '<div class="sh-foot">' +
-    '<span class="sh-who">등록 <b>' + esc(workerText(s.created_by_name, s.created_by_emp_no)) + '</b></span>' +
-    '<span class="sh-actions">' +
-    '<button class="mini-btn" onclick="openShutdownModal(' + jsa(s.id) + ')">수정</button>' +
-    '<button class="mini-btn danger" onclick="askDeleteShutdown(' + jsa(s.id) + ')">삭제</button>' +
-    '</span></div>';
+    '<span class="sh-reason-inline">🛠 ' + esc(s.reason || '사유 미기재') + '</span>' +
+    '</div><span class="status-badge ' + st.key + '">' + st.text + '</span>' +
+    '<span class="sh-caret">▾</span></div>';
+  html += '<div class="sh-sub">' +
+    '<span class="sh-vsum">' + esc(vsum) + '</span>' +
+    '<span class="sh-vcnt">(' + st.opened + '/' + st.total + ' 개방)</span></div>';
+  html += '<div class="sh-sub">' +
+    '<span class="sh-by">등록 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) +
+    ' · ' + fmtShort(s.created_at || s.shutdown_at) + '</span>' +
+    (nt.vendor ? '<span class="sh-vendor-chip">🏢 ' + esc(nt.vendor) + '</span>' : '') +
+    '</div>';
+  /* 펼침: 진행률 · 밸브 가로 그리드 · 업체/최초 차단자/메모 · 수정/삭제 */
+  if (open) {
+    html += '<div class="progress"><i style="width:' + st.pct + '%"></i></div>';
+    html += '<div class="valve-list">';
+    html += items.map(function (it) {
+      var done = !!it.reopened;
+      return '<label class="valve-chip' + (done ? ' done' : '') + '" onclick="event.stopPropagation()">' +
+        '<input type="checkbox"' + (done ? ' checked' : '') + ' onchange="toggleReopen(' + jsa(it.id) + ')">' +
+        '<span class="vc-body">' +
+        '<span class="vc-name">' + esc(it.valve_name) + '</span>' +
+        (done
+          ? ('<span class="vc-by">' + esc(it.reopened_by_name || '작업자 미기재') +
+            ' · ' + fmtShort(it.reopened_at) + '</span>')
+          : '') +
+        '</span></label>';
+    }).join('');
+    if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
+    html += '</div>';
+    html += renderCardDetail(s, nt);
+    html += '<div class="sh-foot" onclick="event.stopPropagation()">' +
+      '<span class="sh-actions">' +
+      '<button class="mini-btn" onclick="openShutdownModal(' + jsa(s.id) + ')">수정</button>' +
+      '<button class="mini-btn danger" onclick="askDeleteShutdown(' + jsa(s.id) + ')">삭제</button>' +
+      '</span></div>';
+  }
   html += '</div>';
   return html;
+}
+/* 카드 상세(펼침): 최초 차단자 · 업체명 · 업체 담당자 · 메모 */
+function renderCardDetail(s, nt) {
+  function row(label, val) {
+    return '<div class="dt-row"><span>' + label + '</span><b>' + esc(val || '-') + '</b></div>';
+  }
+  return '<div class="sh-detail">' +
+    row('최초 차단자', workerText(s.created_by_name, s.created_by_emp_no)) +
+    row('업체명', nt.vendor) +
+    row('업체 담당자', nt.vendor_contact) +
+    row('메모', nt.memo) +
+    '</div>';
+}
+function toggleCardExpand(id) {
+  state.expandedIds = state.expandedIds || {};
+  var k = String(id);
+  if (state.expandedIds[k]) delete state.expandedIds[k];
+  else state.expandedIds[k] = true;
+  render();
 }
 
 function renderLogs() {
@@ -1824,7 +1930,10 @@ function openShutdownModal(id) {
     return '<button type="button" class="pchip reason" onclick="setReason(' + jsa(r) + ')">' + esc(r) + '</button>';
   }).join('');
   document.getElementById('shReason').value = editing ? (editing.reason || '') : '';
-  document.getElementById('shNote').value = editing ? (editing.note || '') : '';
+  var editingNote = parseNote(editing ? editing.note : '');
+  document.getElementById('shNote').value = editingNote.memo;
+  document.getElementById('shVendor').value = editingNote.vendor;
+  document.getElementById('shVendorContact').value = editingNote.vendor_contact;
   document.getElementById('shValveInput').value = '';
   document.getElementById('shDelBtn').style.display = editing ? 'block' : 'none';
   renderBlockPicker();
@@ -2045,7 +2154,10 @@ async function saveShutdown() {
   }
   if (!blockName) { toast('블록을 선택해 주세요.'); return; }
   var reason = (document.getElementById('shReason').value || '').trim() || '사유 미기재';
-  var note = (document.getElementById('shNote').value || '').trim();
+  var vendor = (document.getElementById('shVendor').value || '').trim();
+  var vendorContact = (document.getElementById('shVendorContact').value || '').trim();
+  var memo = (document.getElementById('shNote').value || '').trim();
+  var note = buildNote(vendor, vendorContact, memo);
   var blockId = blockIds.length === 1 ? blockIds[0] : '';
   var now = nowIso();
 
@@ -2054,7 +2166,11 @@ async function saveShutdown() {
       if (editId) {
         var sh = shutdownById(editId);
         if (!sh) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
-        var before = { block_name: sh.block_name, reason: sh.reason, shutdown_at: sh.shutdown_at };
+        var bs = parseNote(sh.note);
+        var before = { block_name: sh.block_name, reason: sh.reason, shutdown_at: sh.shutdown_at,
+          vendor: bs.vendor, vendor_contact: bs.vendor_contact, memo: bs.memo };
+        var after = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
+          vendor: vendor, vendor_contact: vendorContact, memo: memo };
         var existing = itemsOf(editId);
         var beforeNames = existing.map(function (i) { return i.valve_name; });
         var added = valves.filter(function (n) { return beforeNames.indexOf(n) < 0; });
@@ -2069,7 +2185,7 @@ async function saveShutdown() {
             shutdown_id: editId, valve_name: added[j], sort_order: beforeNames.length + j
           }]);
         }
-        var diff = diffText(before, { block_name: blockName, reason: reason, shutdown_at: shutdownAt },
+        var diff = diffText(before, after,
           added, removed.map(function (r) { return r.valve_name; }));
         if (diff) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff });
       } else {
@@ -2085,7 +2201,7 @@ async function saveShutdown() {
         }));
         await addLog({
           action: 'create', shutdown_id: newId, block_name: blockName,
-          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ')
+          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ') + vendorLogText(vendor, vendorContact)
         });
       }
       closeShutdownModal();
@@ -2095,7 +2211,11 @@ async function saveShutdown() {
       if (editId) {
         var sh2 = shutdownById(editId);
         if (!sh2) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
-        var before2 = { block_name: sh2.block_name, reason: sh2.reason, shutdown_at: sh2.shutdown_at };
+        var bs2 = parseNote(sh2.note);
+        var before2 = { block_name: sh2.block_name, reason: sh2.reason, shutdown_at: sh2.shutdown_at,
+          vendor: bs2.vendor, vendor_contact: bs2.vendor_contact, memo: bs2.memo };
+        var after2 = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
+          vendor: vendor, vendor_contact: vendorContact, memo: memo };
         var exist2 = itemsOf(editId);
         var beforeNames2 = exist2.map(function (i) { return i.valve_name; });
         var added2 = valves.filter(function (n) { return beforeNames2.indexOf(n) < 0; });
@@ -2115,7 +2235,7 @@ async function saveShutdown() {
             reopened_by_emp_no: '', reopened_by_name: '', sort_order: beforeNames2.length + idx
           });
         });
-        var diff2 = diffText(before2, { block_name: blockName, reason: reason, shutdown_at: shutdownAt },
+        var diff2 = diffText(before2, after2,
           added2, removed2.map(function (r) { return r.valve_name; }));
         if (diff2) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff2 });
       } else {
@@ -2134,7 +2254,7 @@ async function saveShutdown() {
         });
         await addLog({
           action: 'create', shutdown_id: id, block_name: blockName,
-          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ')
+          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ') + vendorLogText(vendor, vendorContact)
         });
       }
       closeShutdownModal();
@@ -2146,14 +2266,28 @@ async function saveShutdown() {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
   }
 }
+function vendorLogText(vendor, vendorContact) {
+  if (!vendor && !vendorContact) return '';
+  return ' · 업체 ' + (vendor || '-') + (vendorContact ? '(' + vendorContact + ')' : '');
+}
 function diffText(before, after, addedNames, removedNames) {
   var parts = [];
+  var qv = function (v) { return v ? ("'" + v + "'") : '-'; };
   if (fmtDateTime(before.shutdown_at) !== fmtDateTime(after.shutdown_at)) {
     parts.push('차단 일시 ' + fmtDateTime(before.shutdown_at) + ' → ' + fmtDateTime(after.shutdown_at));
   }
   if (before.block_name !== after.block_name) parts.push('블록 ' + before.block_name + ' → ' + after.block_name);
   if ((before.reason || '') !== (after.reason || '')) {
     parts.push('사유 "' + (before.reason || '-') + '" → "' + (after.reason || '-') + '"');
+  }
+  if ((before.vendor || '') !== (after.vendor || '')) {
+    parts.push('업체명 ' + qv(before.vendor) + ' → ' + qv(after.vendor));
+  }
+  if ((before.vendor_contact || '') !== (after.vendor_contact || '')) {
+    parts.push('업체 담당자 ' + qv(before.vendor_contact) + ' → ' + qv(after.vendor_contact));
+  }
+  if ((before.memo || '') !== (after.memo || '')) {
+    parts.push(after.memo ? ('메모 수정: ' + qv(after.memo)) : '메모 삭제');
   }
   if (addedNames && addedNames.length) parts.push('밸브 추가: ' + addedNames.join(', '));
   if (removedNames && removedNames.length) parts.push('밸브 삭제: ' + removedNames.join(', '));
@@ -2811,7 +2945,9 @@ window.__app = {
   openQRModal: openQRModal, closeQRModal: closeQRModal, paintQR: paintQR,
   QR: QR, seedData: seedData, saveLocal: saveLocal, readLocal: readLocal,
   itemsOf: itemsOf, valvesOfBlock: valvesOfBlock, sortedBlocks: sortedBlocks, addLog: addLog,
-  diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase
+  diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase,
+  parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
+  renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand
 };
 
 document.addEventListener('DOMContentLoaded', boot);

@@ -95,7 +95,7 @@ create table if not exists public.valve_shutdowns (
   block_name         text not null,              -- 삭제된 블록도 남도록 이름 스냅샷 저장
   reason             text not null default '',   -- 차단 사유
   shutdown_at        timestamptz not null default now(),  -- 차단 일시 (기본 오늘)
-  note               text not null default '',
+  note               text not null default '',   -- 메모. 업체 정보를 넣으면 'vnote1:{...}' JSON 문자열(스키마 변경 없이 호환)
   created_by_emp_no  text not null default '',
   created_by_name    text not null default '',
   created_at         timestamptz not null default now(),
