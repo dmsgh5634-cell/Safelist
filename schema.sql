@@ -21,6 +21,9 @@ $$;
 
 -- ------------------------------------------------------------
 -- 1. 작업자 (사번 / 이름)
+--    · 사번(emp_no)은 선택 입력: 없으면 빈 문자열('')로 저장한다.
+--      (NOT NULL + DEFAULT '' 이므로 빈 문자열 그대로 들어가고,
+--       부분 유니크 인덱스가 ''는 중복 검사에서 제외한다)
 -- ------------------------------------------------------------
 create table if not exists public.valve_workers (
   id          uuid primary key default gen_random_uuid(),
@@ -36,6 +39,10 @@ create unique index if not exists uq_valve_workers_emp_no
   on public.valve_workers (lower(emp_no)) where emp_no <> '';
 create unique index if not exists uq_valve_workers_name
   on public.valve_workers (lower(name));
+
+-- 이미 만들어진 테이블에도 '사번 없이 이름만' 등록이 그대로 통과하도록 보정
+-- (emp_no 는 NOT NULL 이지만 DEFAULT '' 이므로 빈 문자열 저장이 허용된다)
+alter table public.valve_workers alter column emp_no set default '';
 
 drop trigger if exists trg_valve_workers_updated on public.valve_workers;
 create trigger trg_valve_workers_updated before update on public.valve_workers

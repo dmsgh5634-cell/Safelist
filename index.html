@@ -372,14 +372,101 @@
   #toast {
     position: fixed; left: 50%; bottom: 82px; transform: translate(-50%, 12px);
     background: rgba(17,24,39,0.94); color: #fff; font-size: 12.5px; font-weight: 600;
-    padding: 9px 14px; border-radius: 999px; z-index: 80; opacity: 0;
+    padding: 9px 14px; border-radius: 999px; z-index: 100; opacity: 0;
     transition: opacity 0.18s, transform 0.18s; max-width: 88vw; text-align: center;
     pointer-events: none;
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- 접속 잠금 · 입장 게이트 ---------- */
+  body.gate-active { padding-bottom: 0; overflow: hidden; }
+  body.gate-active header,
+  body.gate-active main,
+  body.gate-active #fab,
+  body.gate-active nav.bottom-nav { display: none !important; }
+  #lockGate {
+    position: fixed; inset: 0; z-index: 90; display: none;
+    align-items: center; justify-content: center; padding: 20px 16px;
+    background: radial-gradient(130% 95% at 50% 0%, #b91c1c 0%, #7f1d1d 52%, #450a0a 100%);
+    overflow-y: auto;
+  }
+  #lockGate.open { display: flex; }
+  .gate-card {
+    width: 100%; max-width: 362px; background: #fff; color: var(--text);
+    border-radius: 18px; padding: 20px 17px 16px; margin: auto;
+    box-shadow: 0 20px 48px rgba(0,0,0,0.38);
+  }
+  .gate-head { text-align: center; margin-bottom: 14px; }
+  .gate-icon { font-size: 30px; line-height: 1; }
+  .gate-title { font-size: 15px; font-weight: 800; letter-spacing: -0.4px; margin-top: 8px; }
+  .gate-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; word-break: keep-all; }
+  .gate-pass {
+    text-align: center; letter-spacing: 10px; font-size: 23px; font-weight: 800;
+    padding: 12px 10px 12px 20px; border-radius: 12px;
+  }
+  .gate-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 10px 0 2px; }
+  .gate-key {
+    border: 1px solid var(--border); background: #f8fafc; color: var(--text);
+    font-size: 17px; font-weight: 800; padding: 11px 0; border-radius: 11px; cursor: pointer;
+  }
+  .gate-key:active { background: #e2e8f0; }
+  .gate-key.fn { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .gate-err { min-height: 17px; font-size: 11.5px; font-weight: 700; color: var(--danger); margin: 6px 2px 2px; line-height: 1.4; }
+  .gate-step-label { font-size: 11px; font-weight: 800; color: #b91c1c; margin-bottom: 8px; }
+  .gate-note { font-size: 10.5px; color: var(--muted); line-height: 1.5; margin-top: 9px; text-align: center; word-break: keep-all; }
 </style>
 </head>
-<body>
+<body class="gate-active">
+<!-- 접속 잠금 · 2단계 입장 게이트 (비밀번호 → 작업자) -->
+<div id="lockGate" class="open" role="dialog" aria-modal="true" aria-label="접속 잠금">
+  <div class="gate-card">
+    <div class="gate-head">
+      <div class="gate-icon">🚒</div>
+      <div class="gate-title">소화전 블록 밸브 개폐 관리</div>
+      <div id="gateSub" class="gate-sub">접속 비밀번호를 입력하세요</div>
+    </div>
+
+    <!-- 1단계: 접속 비밀번호 -->
+    <div id="gateStep1">
+      <input id="gatePass" class="gate-pass" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" autocomplete="off" aria-label="접속 비밀번호" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGatePass();}" />
+      <div class="gate-keypad">
+        <button type="button" class="gate-key" onclick="gateKey('1')">1</button>
+        <button type="button" class="gate-key" onclick="gateKey('2')">2</button>
+        <button type="button" class="gate-key" onclick="gateKey('3')">3</button>
+        <button type="button" class="gate-key" onclick="gateKey('4')">4</button>
+        <button type="button" class="gate-key" onclick="gateKey('5')">5</button>
+        <button type="button" class="gate-key" onclick="gateKey('6')">6</button>
+        <button type="button" class="gate-key" onclick="gateKey('7')">7</button>
+        <button type="button" class="gate-key" onclick="gateKey('8')">8</button>
+        <button type="button" class="gate-key" onclick="gateKey('9')">9</button>
+        <button type="button" class="gate-key fn" onclick="gateClear()">전체 지우기</button>
+        <button type="button" class="gate-key" onclick="gateKey('0')">0</button>
+        <button type="button" class="gate-key fn" onclick="gateDel()">⌫</button>
+      </div>
+      <div id="gateErr" class="gate-err"></div>
+      <button class="btn-full" onclick="submitGatePass()">확인</button>
+      <div class="gate-note">현장 관리자에게 받은 접속 비밀번호 4자리를 입력하세요.</div>
+    </div>
+
+    <!-- 2단계: 작업자 선택/입력 -->
+    <div id="gateStep2" style="display:none">
+      <div class="gate-step-label">2단계 · 작업자 선택</div>
+      <div id="gateWorkerList" class="auth-pick"></div>
+      <div class="field">
+        <label>이름 직접 입력 <span class="muted-sm">(사번은 선택)</span></label>
+        <input id="gateName" type="text" placeholder="예: 김소방" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGateWorker();}" />
+      </div>
+      <div class="field">
+        <label>사번 (선택) <span class="muted-sm">— 비워 두어도 됩니다</span></label>
+        <input id="gateEmp" type="text" placeholder="예: 1001" autocomplete="off" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGateWorker();}" />
+      </div>
+      <div id="gateErr2" class="gate-err"></div>
+      <button class="btn-full" onclick="submitGateWorker()">이 작업자로 입장</button>
+      <div class="gate-note">작업자를 선택하거나 이름을 입력해야 입장할 수 있습니다.</div>
+    </div>
+  </div>
+</div>
+
 <header>
   <div class="header-top">
     <div class="header-title">🚒 소화전 블록 밸브 개폐 관리<small>QR 스캔 → 차단 등록 · 재개방 · 이력 자동 기록</small></div>
@@ -417,12 +504,12 @@
     <div id="authMsg" class="modal-msg">차단 등록·재개방 등 밸브 상태 변경에는 작업자 인증이 필요합니다.</div>
     <div id="authList" class="auth-pick"></div>
     <div class="field">
-      <label>사번 또는 이름 직접 입력</label>
-      <input id="authInput" type="text" placeholder="예: 1001 또는 김소방" autocomplete="off" />
+      <label>이름 직접 입력 <span class="muted-sm">(사번은 선택)</span></label>
+      <input id="authInput" type="text" placeholder="예: 김소방 또는 1001" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAuth();}" />
     </div>
     <button class="btn-full" onclick="submitAuth()">이 작업자로 시작</button>
-    <button id="authLogout" class="btn-full ghost" style="display:none" onclick="logoutWorker()">작업자 해제 (조회 전용)</button>
-    <button class="btn-full ghost" onclick="closeAuthModal()">조회만 하기</button>
+    <button id="authLogout" class="btn-full ghost" style="display:none" onclick="lockApp()">🔒 잠금 (비밀번호부터 다시)</button>
+    <button class="btn-full ghost" onclick="closeAuthModal()">취소 (현재 작업자 유지)</button>
   </div>
 </div>
 
@@ -474,7 +561,7 @@
       <button class="modal-close" onclick="closeWorkerModal()">✕</button>
     </div>
     <input type="hidden" id="workerEditId" />
-    <div class="field"><label>사번</label><input id="workerEmpNo" type="text" placeholder="예: 1001" /></div>
+    <div class="field"><label>사번 (선택) <span class="muted-sm">— 없으면 비워 두세요</span></label><input id="workerEmpNo" type="text" placeholder="예: 1001" /></div>
     <div class="field"><label>이름 *</label><input id="workerName" type="text" placeholder="예: 김소방" /></div>
     <button class="btn-full" onclick="saveWorker()">저장</button>
   </div>
@@ -521,8 +608,11 @@ var LS = {
   tab: 'vl_tab',
   data: 'vl_data_v1',
   cfg: 'vl_sb',
-  seen: 'vl_seen'
+  unlock: 'vl_unlock'
 };
+
+/* 초기 접속 비밀번호 (1단계 잠금) */
+var ACCESS_CODE = '2999';
 
 /* 배포 시 Supabase Project URL 과 Publishable(anon) 키를 여기에 채워 두면,
    QR로 접속한 모든 기기가 별도 입력 없이 바로 실시간 DB에 연결됩니다.
@@ -784,11 +874,142 @@ async function refresh() {
   else { saveLocal(); render(); }
 }
 
-/* ---------------- 6. 작업자 인증 ---------------- */
+/* ---------------- 6. 접속 잠금 게이트 · 작업자 인증 ---------------- */
 function actor() { return state.authedWorker || { emp_no: '', name: '' }; }
 function workerText(name, emp) {
   if (!name && !emp) return '-';
+  if (!name) return String(emp);
   return emp ? (name + '(' + emp + ')') : name;
+}
+function isUnlocked() {
+  try { return localStorage.getItem(LS.unlock) === '1'; } catch (e) { return false; }
+}
+function setUnlocked(on) {
+  try {
+    if (on) localStorage.setItem(LS.unlock, '1');
+    else localStorage.removeItem(LS.unlock);
+  } catch (e) {}
+}
+function gateError(id, msg) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = msg || '';
+}
+function paintGateStep(step) {
+  var s1 = document.getElementById('gateStep1');
+  var s2 = document.getElementById('gateStep2');
+  if (s1) s1.style.display = (step === 2) ? 'none' : 'block';
+  if (s2) s2.style.display = (step === 2) ? 'block' : 'none';
+  var sub = document.getElementById('gateSub');
+  if (sub) sub.textContent = (step === 2)
+    ? '2단계 · 작업자를 선택하거나 이름을 입력하세요'
+    : '접속 비밀번호를 입력하세요';
+}
+function setGateClass(on) {
+  try {
+    var b = document.body;
+    if (!b || !b.classList) return;
+    if (on) b.classList.add('gate-active');
+    else b.classList.remove('gate-active');
+  } catch (e) {}
+}
+function openGate(step) {
+  var gate = document.getElementById('lockGate');
+  if (!gate) return;
+  setGateClass(true);
+  gate.classList.add('open');
+  paintGateStep(step);
+  gateError('gateErr', '');
+  gateError('gateErr2', '');
+  if (step === 2) {
+    renderGateWorkers();
+    if (document.getElementById('gateName')) document.getElementById('gateName').value = '';
+    if (document.getElementById('gateEmp')) document.getElementById('gateEmp').value = '';
+  } else if (document.getElementById('gatePass')) {
+    document.getElementById('gatePass').value = '';
+  }
+}
+function closeGate() {
+  var gate = document.getElementById('lockGate');
+  if (gate) gate.classList.remove('open');
+  setGateClass(false);
+}
+function renderGateWorkers() {
+  var list = document.getElementById('gateWorkerList');
+  if (!list) return;
+  var ws = (state.data.workers || []).slice().sort(function (a, b) {
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+  list.innerHTML = ws.length ? ws.map(function (w) {
+    return '<button type="button" class="auth-who" onclick="pickGateWorker(' + jsa(w.id) + ')">' +
+      '<span>' + esc(w.name || '(이름 없음)') + '</span>' +
+      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></button>';
+  }).join('') : '<div class="muted-sm">등록된 작업자가 없으면 아래에 이름을 입력해 주세요.</div>';
+}
+function gateKey(d) {
+  var pw = document.getElementById('gatePass');
+  if (!pw) return;
+  var v = String(pw.value || '');
+  if (v.length >= 4) return;
+  pw.value = v + d;
+  gateError('gateErr', '');
+}
+function gateDel() {
+  var pw = document.getElementById('gatePass');
+  if (pw) pw.value = String(pw.value || '').slice(0, -1);
+  gateError('gateErr', '');
+}
+function gateClear() {
+  var pw = document.getElementById('gatePass');
+  if (pw) pw.value = '';
+  gateError('gateErr', '');
+}
+/* 1단계: 접속 비밀번호 확인 → 통과하면 2단계(작업자)로 */
+function submitGatePass() {
+  var pw = document.getElementById('gatePass');
+  var v = String((pw && pw.value) || '').trim();
+  if (!v) { gateError('gateErr', '비밀번호를 입력해 주세요.'); return false; }
+  if (v !== ACCESS_CODE) {
+    gateError('gateErr', '비밀번호가 올바르지 않습니다. 다시 입력해 주세요.');
+    if (pw) pw.value = '';
+    return false;
+  }
+  setUnlocked(true);
+  openGate(2);
+  return true;
+}
+/* 입장 공통: 작업자 저장 + 잠금 해제 유지 + 메인 화면 표시 */
+function enterAs(w) {
+  setWorker(w);
+  setUnlocked(true);
+  closeGate();
+  render();
+}
+/* 2단계: 등록 작업자 선택 */
+function pickGateWorker(id) {
+  var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!w) { gateError('gateErr2', '작업자를 찾을 수 없습니다.'); return; }
+  enterAs({ id: w.id, emp_no: w.emp_no || '', name: w.name });
+  toast(w.name + ' 님으로 입장했습니다.');
+}
+/* 2단계: 이름만으로도 입장 가능 (사번은 선택) */
+function submitGateWorker() {
+  var name = String((document.getElementById('gateName') && document.getElementById('gateName').value) || '').trim();
+  var emp = String((document.getElementById('gateEmp') && document.getElementById('gateEmp').value) || '').trim();
+  if (!name && !emp) { gateError('gateErr2', '이름을 입력해 주세요.'); return false; }
+  if (!name) { gateError('gateErr2', '등록되지 않은 사번입니다. 이름도 함께 입력해 주세요.'); return false; }
+  var lower = name.toLowerCase();
+  var found = (state.data.workers || []).filter(function (w) {
+    if (emp && String(w.emp_no || '').toLowerCase() === emp.toLowerCase()) return true;
+    return String(w.name || '').toLowerCase() === lower;
+  })[0];
+  if (found) {
+    enterAs({ id: found.id, emp_no: found.emp_no || '', name: found.name });
+    toast(found.name + ' 님으로 입장했습니다.');
+    return true;
+  }
+  enterAs({ id: '', emp_no: emp, name: name });
+  toast('"' + name + '" 이름으로 입장했습니다. (미등록 작업자)');
+  return true;
 }
 function setWorker(w) {
   state.authedWorker = w;
@@ -819,10 +1040,12 @@ function updateWorkerChip() {
 }
 function needAuth() {
   if (state.authedWorker) return true;
-  openAuthModal('밸브 상태 변경(차단 등록 · 재개방 · 수정 · 삭제)에는 작업자 인증이 필요합니다.');
+  openGate(isUnlocked() ? 2 : 1);
   return false;
 }
+/* 상단 작업자 칩 → 작업자 전환 (이미 작업자가 있으므로 '취소'로 유지 가능) */
 function openAuthModal(msg) {
+  if (!state.authedWorker) { openGate(isUnlocked() ? 2 : 1); return; }
   var list = document.getElementById('authList');
   var ws = (state.data.workers || []).slice().sort(function (a, b) {
     return String(a.name || '').localeCompare(String(b.name || ''));
@@ -832,29 +1055,28 @@ function openAuthModal(msg) {
       '<span>' + esc(w.name) + (state.authedWorker && state.authedWorker.id === w.id ? ' ✓' : '') + '</span>' +
       '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></button>';
   }).join('') : '<div class="muted-sm">설정 탭에서 작업자를 먼저 등록하면 여기에 표시됩니다.</div>';
-  document.getElementById('authMsg').textContent = msg || '이름을 선택하거나 사번·이름을 입력해 주세요.';
-  document.getElementById('authTitle').textContent = state.authedWorker ? '작업자 전환' : '작업자 인증';
-  document.getElementById('authLogout').style.display = state.authedWorker ? 'block' : 'none';
+  document.getElementById('authMsg').textContent = msg || '전환할 작업자를 선택하거나 이름을 입력해 주세요. (사번은 선택)';
+  document.getElementById('authTitle').textContent = '작업자 전환';
+  document.getElementById('authLogout').style.display = 'block';
   document.getElementById('authInput').value = '';
   document.getElementById('authModal').classList.add('open');
 }
 function closeAuthModal() {
+  if (!state.authedWorker) { openGate(isUnlocked() ? 2 : 1); return; }
   document.getElementById('authModal').classList.remove('open');
-  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
   render();
 }
 function pickWorker(id) {
   var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
   if (!w) return;
   setWorker({ id: w.id, emp_no: w.emp_no || '', name: w.name });
-  toast(w.name + ' 님으로 인증했습니다.');
+  toast(w.name + ' 님으로 전환했습니다.');
   document.getElementById('authModal').classList.remove('open');
-  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
   render();
 }
 function submitAuth() {
   var val = (document.getElementById('authInput').value || '').trim();
-  if (!val) { toast('사번 또는 이름을 입력해 주세요.'); return; }
+  if (!val) { toast('이름 또는 사번을 입력해 주세요.'); return; }
   var lower = val.toLowerCase();
   var found = (state.data.workers || []).filter(function (w) {
     return String(w.emp_no || '').toLowerCase() === lower || String(w.name || '').toLowerCase() === lower;
@@ -862,17 +1084,20 @@ function submitAuth() {
   if (found) { pickWorker(found.id); return; }
   // 미등록 이름도 현장 즉시 사용 가능 (사번 없이 이름으로 기록)
   setWorker({ id: '', emp_no: '', name: val });
-  toast('"' + val + '" 이름으로 인증했습니다. (미등록 작업자)');
+  toast('"' + val + '" 이름으로 전환했습니다. (미등록 작업자)');
   document.getElementById('authModal').classList.remove('open');
-  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
   render();
 }
-function logoutWorker() {
+/* 잠금 다시 걸기: 작업자 해제 + 비밀번호부터 재입장 */
+function lockApp() {
   setWorker(null);
-  toast('조회 전용으로 전환했습니다.');
-  document.getElementById('authModal').classList.remove('open');
-  render();
+  setUnlocked(false);
+  var m = document.getElementById('authModal');
+  if (m) m.classList.remove('open');
+  openGate(1);
+  toast('잠금 상태로 돌아갔습니다.');
 }
+function logoutWorker() { lockApp(); }
 
 /* ---------------- 7. 파생 데이터 ---------------- */
 function sortedBlocks() {
@@ -1195,7 +1420,7 @@ function renderSettings() {
     (a && a.emp_no ? '<span class="emp">' + esc(a.emp_no) + '</span>' : '') + '</div>' +
     '<div class="sh-actions">' +
     '<button class="mini-btn" onclick="openAuthModal()">' + (a ? '전환' : '인증') + '</button>' +
-    (a ? '<button class="mini-btn danger" onclick="logoutWorker()">해제</button>' : '') +
+    (a ? '<button class="mini-btn danger" onclick="lockApp()">잠금</button>' : '') +
     '</div></div>' +
     '<div class="muted-sm" style="margin-top:6px">인증 정보는 이 기기에 저장되어, 등록·개방·수정·삭제 시 작업자로 자동 기록됩니다.</div>' +
     '</div>';
@@ -1211,8 +1436,8 @@ function renderSettings() {
       '</div></div>';
   }).join('') : '<div class="muted-sm">등록된 작업자가 없습니다.</div>';
   html += '<div class="inline-add" style="margin-top:10px">' +
-    '<input id="newWorkerEmp" type="text" placeholder="사번" style="max-width:34%">' +
     '<input id="newWorkerName" type="text" placeholder="이름">' +
+    '<input id="newWorkerEmp" type="text" placeholder="사번 (선택)" style="max-width:30%">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
   /* 블록·밸브 마스터 */
@@ -1745,29 +1970,35 @@ function closeWorkerModal() { document.getElementById('workerModal').classList.r
 async function saveWorker() {
   if (!needAuth()) return;
   var id = document.getElementById('workerEditId').value;
-  var emp = (document.getElementById('workerEmpNo').value || '').trim();
+  var emp = (document.getElementById('workerEmpNo').value || '').trim();   // 사번은 선택 입력
   var name = (document.getElementById('workerName').value || '').trim();
-  if (!name) { toast('이름을 입력해 주세요.'); return; }
+  if (!name) { toast('이름을 입력해 주세요. (사번 없이 이름만으로 등록할 수 있습니다)'); return; }
+  // 중복 체크: 이름은 항상, 사번은 입력한 경우에만
   var dup = (state.data.workers || []).filter(function (w) {
     if (id && String(w.id) === String(id)) return false;
     return String(w.name).toLowerCase() === name.toLowerCase() ||
       (emp && String(w.emp_no || '').toLowerCase() === emp.toLowerCase());
   })[0];
-  if (dup) { toast('같은 이름 또는 사번의 작업자가 이미 있습니다.'); return; }
+  if (dup) { toast('같은 이름' + (emp ? ' 또는 사번' : '') + '의 작업자가 이미 있습니다.'); return; }
+  var row = { emp_no: emp || '', name: name };
   try {
     if (isLive()) {
-      if (id) await sbPatch('valve_workers', id, { emp_no: emp, name: name });
-      else await sbInsert('valve_workers', [{ emp_no: emp, name: name, active: true }]);
+      if (id) await sbPatch('valve_workers', id, row);
+      else await sbInsert('valve_workers', [{ emp_no: emp || '', name: name, active: true }]);
       await loadData();
     } else {
       if (id) {
         var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
-        if (w) { w.emp_no = emp; w.name = name; }
+        if (w) { w.emp_no = emp || ''; w.name = name; }
       } else {
-        state.data.workers.push({ id: uid(), emp_no: emp, name: name, active: true });
+        state.data.workers.push({ id: uid(), emp_no: emp || '', name: name, active: true });
       }
       saveLocal();
       render();
+    }
+    // 내 작업자 정보를 수정한 경우 현재 작업자도 갱신
+    if (id && state.authedWorker && String(state.authedWorker.id) === String(id)) {
+      setWorker({ id: id, emp_no: emp || '', name: name });
     }
     closeWorkerModal();
     toast('작업자 정보를 저장했습니다.');
@@ -2176,11 +2407,20 @@ function boot() {
   document.querySelectorAll('.nav-btn').forEach(function (b) {
     b.classList.toggle('active', b.dataset.tab === state.tab);
   });
+  // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + 작업자가 있으면 바로 메인으로
+  applyEntryGate();
   loadData().then(function () {
-    var seen = null;
-    try { seen = localStorage.getItem(LS.seen); } catch (e) {}
-    if (!state.authedWorker && !seen) openAuthModal('QR 접속 · 이름(또는 사번)을 선택하거나 입력하면 바로 기록을 시작할 수 있습니다.');
+    applyEntryGate();
   });
+}
+/* 페이지 진입 시 상태에 따라 게이트 단계 결정
+   - 잠금 해제 안 됨 → 1단계(비밀번호)
+   - 잠금 해제됨 + 작업자 없음 → 2단계(작업자)
+   - 잠금 해제됨 + 작업자 있음 → 메인 화면   */
+function applyEntryGate() {
+  if (!isUnlocked()) { openGate(1); return; }
+  if (!state.authedWorker) { openGate(2); return; }
+  closeGate();
 }
 
 // 테스트/디버그용 노출
@@ -2193,6 +2433,10 @@ window.__app = {
   askDeleteLog: askDeleteLog, deleteLog: deleteLog, askDeleteShutdown: askDeleteShutdown, deleteShutdown: deleteShutdown,
   askConfirm: askConfirm, resolveConfirm: resolveConfirm,
   pickWorker: pickWorker, submitAuth: submitAuth, setWorker: setWorker, logoutWorker: logoutWorker,
+  lockApp: lockApp, isUnlocked: isUnlocked, setUnlocked: setUnlocked, applyEntryGate: applyEntryGate,
+  openGate: openGate, closeGate: closeGate, submitGatePass: submitGatePass, submitGateWorker: submitGateWorker,
+  pickGateWorker: pickGateWorker, gateKey: gateKey, gateDel: gateDel, gateClear: gateClear, renderGateWorkers: renderGateWorkers,
+  ACCESS_CODE: ACCESS_CODE,
   openAuthModal: openAuthModal, saveWorker: saveWorker, addWorkerInline: addWorkerInline,
   addBlockInline: addBlockInline, addValveInline: addValveInline,
   askDeleteBlock: askDeleteBlock, askDeleteValve: askDeleteValve, deleteBlock: deleteBlock, deleteValve: deleteValve,
