@@ -742,6 +742,7 @@ var state = {
   logFilter: 'all',
   logWorker: 'all',
   pendingValves: [],
+  reasonAuto: '',      /* 신규 등록 모달에서 사유 칸에 자동으로 채운 블록명 (직접 수정 여부 판별용) */
   pickBlock: '',
   blockParam: '',
   doneOpen: false,
@@ -826,9 +827,9 @@ function seedData() {
     /* 작업자는 비워 둡니다. 현장에서 직접 등록(이름만으로도 가능)합니다. */
     workers: [],
     blocks: (function () {
-      /* 1블록 ~ 63블록 기본 탑재 (숫자 순 정렬) */
+      /* 1블록 ~ 66블록 기본 탑재 (숫자 순 정렬) */
       var out = [];
-      for (var i = 1; i <= 63; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
+      for (var i = 1; i <= 66; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
       return out;
     })(),
     valves: [
@@ -1300,7 +1301,7 @@ function blockByName(name) {
   }
   return null;
 }
-/* 숫자 순 정렬 (1, 2, ..., 10, ..., 63) — '10블록'이 '2블록' 앞에 오지 않도록 */
+/* 숫자 순 정렬 (1, 2, ..., 10, ..., 66) — '10블록'이 '2블록' 앞에 오지 않도록 */
 function cmpBlocks(a, b) {
   var na = blockNumOf(a.name), nb = blockNumOf(b.name);
   if (na !== null && nb !== null && na !== nb) return na - nb;
@@ -1734,7 +1735,7 @@ function renderSettings() {
     '<input id="newWorkerEmp" type="text" placeholder="사번 (선택)" style="max-width:30%">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
-  /* 블록·밸브 마스터 — 63개 블록도 검색·스크롤로 빠르게 */
+  /* 블록·밸브 마스터 — 66개 블록도 검색·스크롤로 빠르게 */
   html += '<div class="card"><div class="card-title">🗂️ 블록 · 밸브 마스터 <span class="hint">' + sortedBlocks().length + '블록</span></div>';
   html += '<div class="inline-add" style="margin-bottom:8px">' +
     '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
@@ -1937,6 +1938,7 @@ function openShutdownModal(id) {
     return '<button type="button" class="pchip reason" onclick="setReason(' + jsa(r) + ')">' + esc(r) + '</button>';
   }).join('');
   document.getElementById('shReason').value = editing ? (editing.reason || '') : '';
+  state.reasonAuto = '';
   syncReasonChips();
   var editingNote = parseNote(editing ? editing.note : '');
   document.getElementById('shNote').value = editingNote.memo;
@@ -1956,16 +1958,18 @@ function pendingAdd(name, blockName, blockId) {
   var n = String(name == null ? '' : name).trim();
   if (!n || pendingHas(n)) return false;
   state.pendingValves.push({ name: n, block: blockName || '', blockId: blockId || '' });
+  autoFillReason();
   return true;
 }
 function pendingToggle(name, blockName, blockId) {
   var i = -1;
   (state.pendingValves || []).forEach(function (p, k) { if (i < 0 && String(p.name) === String(name)) i = k; });
-  if (i >= 0) state.pendingValves.splice(i, 1);
+  if (i >= 0) pendingRemoveAt(i);
   else pendingAdd(name, blockName, blockId);
 }
 function pendingRemoveAt(i) {
   if (i >= 0 && i < (state.pendingValves || []).length) state.pendingValves.splice(i, 1);
+  autoFillReason();
 }
 /* 현재 선택된 블록 (없으면 첫 블록) */
 function pickBlockObj() {
@@ -2156,6 +2160,65 @@ function setReason(r) {
   var cur = (el.value || '').trim();
   if (r && cur.indexOf(r) >= 0) { toast('이미 입력된 사유입니다.'); syncReasonChips(); return; }
   el.value = cur ? (cur + ' ' + r) : r;
+  syncReasonChips();
+}
+
+/* ---------- 신규 등록: 사유 칸 첫 블록명 자동 채움 ----------
+   ① 신규 등록 모달에서 사유가 비어 있으면, 제일 먼저 담은 밸브의 블록명을 채운다.
+      (예: 1블록의 1-1을 담으면 '1블록' → 빠른 선택 칩을 누르면 '1블록 소방 배관 수리')
+   ② 수정 모달이거나 사용자가 직접 쓴 내용은 덮어쓰지 않는다.
+   ③ 담은 밸브를 모두 비웠고 사유가 자동 입력값 그대로면 사유도 함께 비운다. */
+function reasonAutoBlock(list) {
+  var arr = list || [];
+  for (var i = 0; i < arr.length; i++) {
+    var p = arr[i] || {};
+    var name = String(p.block || '').trim();
+    if (!name && p.blockId && typeof blockById === 'function') {
+      var b = blockById(p.blockId);
+      if (b && b.name) name = String(b.name).trim();
+    }
+    if (!name) {
+      var n = valveBlockNum(p.name);
+      if (n !== null) name = n + '블록';
+    }
+    if (name) return name;
+  }
+  return '';
+}
+/* 순수 계산: 현재 사유칸 값 · 직전 자동 입력값 · 담은 밸브 · 수정 모달 여부 → 다음 상태 */
+function planReasonAuto(curValue, autoValue, entries, isEdit) {
+  var cur = String(curValue == null ? '' : curValue);
+  var auto = String(autoValue == null ? '' : autoValue);
+  var out = { value: cur, auto: auto, changed: false };
+  if (isEdit) return out;                       /* 수정 모달은 절대 건드리지 않는다 */
+  var target = reasonAutoBlock(entries);
+  var curTrim = cur.trim();
+  if (!target) {
+    /* 담은 밸브를 모두 비움: 사유가 자동 입력값 그대로일 때만 함께 비운다 */
+    if (auto && curTrim === auto) { out.value = ''; out.auto = ''; out.changed = true; }
+    return out;
+  }
+  if (!curTrim) {                               /* 비어 있으면 첫 블록명으로 채움 */
+    out.value = target; out.auto = target; out.changed = true;
+    return out;
+  }
+  if (auto && curTrim === auto && curTrim !== target) {
+    /* 사용자가 손대지 않은 자동 입력값은 첫 블록이 바뀌면 따라간다 */
+    out.value = target; out.auto = target; out.changed = true;
+  }
+  return out;
+}
+function autoFillReason() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  var modal = document.getElementById('shModal');
+  if (!modal || !modal.classList.contains('open')) return;
+  var editEl = document.getElementById('shEditId');
+  var el = document.getElementById('shReason');
+  if (!el || !editEl) return;
+  var res = planReasonAuto(el.value || '', state.reasonAuto || '', state.pendingValves || [], !!editEl.value);
+  if (!res.changed) return;
+  el.value = res.value;
+  state.reasonAuto = res.auto;
   syncReasonChips();
 }
 function syncReasonChips() {
@@ -3033,6 +3096,7 @@ window.__app = {
   diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase,
   parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
   planValveSync: planValveSync, uniqueNames: uniqueNames, syncReasonChips: syncReasonChips,
+  reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand
 };
 
