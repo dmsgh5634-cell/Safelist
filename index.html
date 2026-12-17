@@ -222,6 +222,10 @@
   }
   .mini-btn.danger { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
   .mini-btn:active { filter: brightness(0.94); }
+  /* 안전원 순서 ↑ ↓ — 첫/마지막 항목은 비활성 */
+  .mini-btn.ord { padding: 5px 8px; min-width: 28px; font-size: 12px; }
+  .mini-btn:disabled { opacity: 0.32; cursor: default; }
+  .mini-btn:disabled:active { filter: none; }
   .icon-btn {
     border: none; background: transparent; font-size: 15px; color: #94a3b8;
     padding: 4px 6px; cursor: pointer;
@@ -1467,9 +1471,7 @@ function closeGate() {
 function renderGateWorkers() {
   var list = document.getElementById('gateWorkerList');
   if (!list) return;
-  var ws = (state.data.workers || []).slice().sort(function (a, b) {
-    return String(a.name || '').localeCompare(String(b.name || ''));
-  });
+  var ws = workersSorted();
   list.innerHTML = ws.length ? ws.map(function (w) {
     return '<button type="button" class="auth-who" onclick="pickGateWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name || '(이름 없음)') + '</span>' +
@@ -1599,9 +1601,7 @@ function needAuth() {
 function openAuthModal(msg) {
   if (!state.authedWorker && !state.viewOnly) { openGate(isUnlocked() ? 2 : 1); return; }
   var list = document.getElementById('authList');
-  var ws = (state.data.workers || []).slice().sort(function (a, b) {
-    return String(a.name || '').localeCompare(String(b.name || ''));
-  });
+  var ws = workersSorted();
   list.innerHTML = ws.length ? ws.map(function (w) {
     return '<button type="button" class="auth-who" onclick="pickWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name) + (state.authedWorker && state.authedWorker.id === w.id ? ' ✓' : '') + '</span>' +
@@ -2779,11 +2779,16 @@ function renderSettings() {
     '</div>';
 
   /* 안전원 관리 */
-  html += '<div class="card"><div class="card-title">🧑‍🚒 안전원 관리 <span class="hint">' + (d.workers || []).length + '명</span></div>';
-  html += (d.workers || []).length ? (d.workers || []).map(function (w) {
+  var wsorted = workersSorted();
+  html += '<div class="card"><div class="card-title">🧑‍🚒 안전원 관리 <span class="hint">' + wsorted.length + '명</span></div>';
+  html += wsorted.length ? wsorted.map(function (w, wi) {
     return '<div class="master-row"><div class="who"><b>' + esc(w.name) + '</b>' +
       (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</div>' +
       '<div class="sh-actions">' +
+      '<button class="mini-btn ord" title="위로" aria-label="' + esc(w.name) + ' 위로"' +
+      (wi === 0 ? ' disabled' : '') + ' onclick="moveWorker(' + jsa(w.id) + ',-1)">↑</button>' +
+      '<button class="mini-btn ord" title="아래로" aria-label="' + esc(w.name) + ' 아래로"' +
+      (wi === wsorted.length - 1 ? ' disabled' : '') + ' onclick="moveWorker(' + jsa(w.id) + ',1)">↓</button>' +
       '<button class="mini-btn" onclick="openWorkerModal(' + jsa(w.id) + ')">수정</button>' +
       '<button class="mini-btn danger" onclick="askDeleteWorker(' + jsa(w.id) + ')">삭제</button>' +
       '</div></div>';
@@ -3852,6 +3857,79 @@ async function deleteLog(id) {
 }
 
 /* ---------------- 12. 마스터 관리 ---------------- */
+/* 안전원 정렬 순서
+   · valve_workers 에 sort_order 컬럼이 없고 운영 DB에 추가 SQL을 실행할 수 없어,
+     이미 anon UPDATE가 열려 있는 memo 컬럼에 'ord:<n>|' 마커로 순서를 담아 모든 기기가 같은 순서를 쓴다.
+     마커 뒤 memo 글자는 그대로 보존한다(예: 'ord:2|오전조').
+   · 순서를 한 번이라도 바꾸면 목록 전체에 ord: 를 기록하고, 그 전(ord 없는 안전원)은 이름순으로 뒤에 붙는다. */
+function parseWorkerMemo(raw) {
+  var s = String(raw == null ? '' : raw);
+  var m = s.match(/^ord:(\d+)\|([\s\S]*)$/);
+  if (m) return { ord: parseInt(m[1], 10), memo: m[2] };
+  return { ord: null, memo: s };
+}
+function buildWorkerMemo(ord, memo) {
+  return 'ord:' + (parseInt(ord, 10) || 0) + '|' + String(memo == null ? '' : memo);
+}
+function workerOrderOf(w) { return parseWorkerMemo(w && w.memo).ord; }
+/* 화면·입장 목록 공통 순서 (ord 있는 안전원 → 이름순, ord 없는 안전원은 뒤에 이름순) */
+function workersSorted() {
+  var rows = (state.data.workers || []).map(function (w, i) {
+    return { w: w, ord: workerOrderOf(w), name: String((w && w.name) || ''), i: i };
+  });
+  rows.sort(function (a, b) {
+    if (a.ord !== null && b.ord !== null) {
+      if (a.ord !== b.ord) return a.ord - b.ord;
+    } else if (a.ord !== null) {
+      return -1;
+    } else if (b.ord !== null) {
+      return 1;
+    }
+    var c = a.name.localeCompare(b.name);
+    if (c) return c;
+    return a.i - b.i;
+  });
+  return rows.map(function (x) { return x.w; });
+}
+/* 순서 저장: 바뀐 행만 PATCH (실시간) / 로컬은 메모리에 바로 반영 */
+async function saveWorkerOrder(list) {
+  var rows = (list || []).map(function (w, idx) { return { w: w, idx: idx }; });
+  try {
+    if (isLive()) {
+      for (var k = 0; k < rows.length; k++) {
+        var w = rows[k].w;
+        var cur = parseWorkerMemo(w.memo);
+        if (cur.ord === rows[k].idx) continue;   /* 순서가 그대로인 행은 쓰지 않음 */
+        await sbPatch('valve_workers', w.id, { memo: buildWorkerMemo(rows[k].idx, cur.memo) });
+      }
+      await loadData();
+    } else {
+      rows.forEach(function (r) {
+        var cur = parseWorkerMemo(r.w.memo);
+        r.w.memo = buildWorkerMemo(r.idx, cur.memo);
+      });
+      saveLocal();
+      render();
+    }
+    toast('안전원 순서를 저장했습니다.');
+  } catch (e) {
+    toast('순서 저장 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+/* ↑ / ↓ 한 칸 이동 (dir -1 위, 1 아래) */
+async function moveWorker(id, dir) {
+  if (!needAuth()) return;
+  if (isViewOnly()) { toast('조회 전용에서는 순서를 바꿀 수 없습니다.'); return; }
+  var list = workersSorted();
+  var from = -1;
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i].id) === String(id)) { from = i; break; }
+  }
+  var to = from + (dir < 0 ? -1 : 1);
+  if (from < 0 || to < 0 || to >= list.length) return;
+  var tmp = list[from]; list[from] = list[to]; list[to] = tmp;
+  await saveWorkerOrder(list);
+}
 function openWorkerModal(id) {
   if (!needAuth()) return;
   var w = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
@@ -4509,6 +4587,8 @@ window.__app = {
   pickGateWorker: pickGateWorker, gateKey: gateKey, gateDel: gateDel, gateClear: gateClear, renderGateWorkers: renderGateWorkers,
   ACCESS_CODE: ACCESS_CODE,
   openAuthModal: openAuthModal, saveWorker: saveWorker, addWorkerInline: addWorkerInline,
+  workersSorted: workersSorted, moveWorker: moveWorker, saveWorkerOrder: saveWorkerOrder,
+  parseWorkerMemo: parseWorkerMemo, buildWorkerMemo: buildWorkerMemo, workerOrderOf: workerOrderOf,
   addBlockInline: addBlockInline, addValveInline: addValveInline,
   askDeleteBlock: askDeleteBlock, askDeleteValve: askDeleteValve, deleteBlock: deleteBlock, deleteValve: deleteValve,
   saveConfig: saveConfig, testDb: testDb, disconnectDb: disconnectDb, persistCfg: persistCfg,
