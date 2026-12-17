@@ -536,12 +536,8 @@
       <div class="gate-step-label">2단계 · 작업자 선택</div>
       <div id="gateWorkerList" class="auth-pick"></div>
       <div class="field">
-        <label>이름 직접 입력 <span class="muted-sm">(사번은 선택)</span></label>
+        <label>이름</label>
         <input id="gateName" type="text" placeholder="이름 입력" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGateWorker();}" />
-      </div>
-      <div class="field">
-        <label>사번 (선택) <span class="muted-sm">— 비워 두어도 됩니다</span></label>
-        <input id="gateEmp" type="text" placeholder="예: 1001" autocomplete="off" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGateWorker();}" />
       </div>
       <div id="gateErr2" class="gate-err"></div>
       <button class="btn-full" onclick="submitGateWorker()">이 작업자로 입장</button>
@@ -588,8 +584,8 @@
     <div id="authMsg" class="modal-msg">차단 등록·재개방 등 밸브 상태 변경에는 작업자 인증이 필요합니다.</div>
     <div id="authList" class="auth-pick"></div>
     <div class="field">
-      <label>이름 직접 입력 <span class="muted-sm">(사번은 선택)</span></label>
-      <input id="authInput" type="text" placeholder="이름 또는 사번 입력" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAuth();}" />
+      <label>이름 직접 입력</label>
+      <input id="authInput" type="text" placeholder="이름 입력" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAuth();}" />
     </div>
     <button class="btn-full" onclick="submitAuth()">이 작업자로 시작</button>
     <button id="authLogout" class="btn-full ghost" style="display:none" onclick="lockApp()">🔒 잠금 (비밀번호부터 다시)</button>
@@ -669,7 +665,6 @@
       <button class="modal-close" onclick="closeWorkerModal()">✕</button>
     </div>
     <input type="hidden" id="workerEditId" />
-    <div class="field"><label>사번 (선택) <span class="muted-sm">— 없으면 비워 두세요</span></label><input id="workerEmpNo" type="text" placeholder="예: 1001" /></div>
     <div class="field"><label>이름 *</label><input id="workerName" type="text" placeholder="이름 입력" /></div>
     <button class="btn-full" onclick="saveWorker()">저장</button>
   </div>
@@ -1075,7 +1070,6 @@ function openGate(step) {
   if (step === 2) {
     renderGateWorkers();
     if (document.getElementById('gateName')) document.getElementById('gateName').value = '';
-    if (document.getElementById('gateEmp')) document.getElementById('gateEmp').value = '';
   } else if (document.getElementById('gatePass')) {
     document.getElementById('gatePass').value = '';
   }
@@ -1094,7 +1088,7 @@ function renderGateWorkers() {
   list.innerHTML = ws.length ? ws.map(function (w) {
     return '<button type="button" class="auth-who" onclick="pickGateWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name || '(이름 없음)') + '</span>' +
-      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></button>';
+      (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</button>';
   }).join('') : '<div class="muted-sm">등록된 작업자가 없으면 아래에 이름을 입력해 주세요.</div>';
 }
 function gateKey(d) {
@@ -1154,15 +1148,12 @@ function pickGateWorker(id) {
   enterAs({ id: w.id, emp_no: w.emp_no || '', name: w.name });
   toast(w.name + ' 님으로 입장했습니다.');
 }
-/* 2단계: 이름만으로도 입장 가능 (사번은 선택) */
+/* 2단계: 이름만으로 입장 (사번 없이 이름으로 기록) */
 function submitGateWorker() {
   var name = String((document.getElementById('gateName') && document.getElementById('gateName').value) || '').trim();
-  var emp = String((document.getElementById('gateEmp') && document.getElementById('gateEmp').value) || '').trim();
-  if (!name && !emp) { gateError('gateErr2', '이름을 입력해 주세요.'); return false; }
-  if (!name) { gateError('gateErr2', '등록되지 않은 사번입니다. 이름도 함께 입력해 주세요.'); return false; }
+  if (!name) { gateError('gateErr2', '이름을 입력해 주세요.'); return false; }
   var lower = name.toLowerCase();
   var found = (state.data.workers || []).filter(function (w) {
-    if (emp && String(w.emp_no || '').toLowerCase() === emp.toLowerCase()) return true;
     return String(w.name || '').toLowerCase() === lower;
   })[0];
   if (found) {
@@ -1170,7 +1161,7 @@ function submitGateWorker() {
     toast(found.name + ' 님으로 입장했습니다.');
     return true;
   }
-  enterAs({ id: '', emp_no: emp, name: name });
+  enterAs({ id: '', emp_no: '', name: name });
   toast('"' + name + '" 이름으로 입장했습니다. (미등록 작업자)');
   return true;
 }
@@ -1229,9 +1220,9 @@ function openAuthModal(msg) {
   list.innerHTML = ws.length ? ws.map(function (w) {
     return '<button type="button" class="auth-who" onclick="pickWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name) + (state.authedWorker && state.authedWorker.id === w.id ? ' ✓' : '') + '</span>' +
-      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></button>';
+      (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</button>';
   }).join('') : '<div class="muted-sm">설정 탭에서 작업자를 먼저 등록하면 여기에 표시됩니다.</div>';
-  document.getElementById('authMsg').textContent = msg || '전환할 작업자를 선택하거나 이름을 입력해 주세요. (사번은 선택)';
+  document.getElementById('authMsg').textContent = msg || '전환할 작업자를 선택하거나 이름을 입력해 주세요.';
   document.getElementById('authTitle').textContent = state.authedWorker ? '작업자 전환' : '작업자 선택';
   document.getElementById('authLogout').style.display = state.authedWorker ? 'block' : 'none';
   document.getElementById('authInput').value = '';
@@ -1252,7 +1243,7 @@ function pickWorker(id) {
 }
 function submitAuth() {
   var val = (document.getElementById('authInput').value || '').trim();
-  if (!val) { toast('이름 또는 사번을 입력해 주세요.'); return; }
+  if (!val) { toast('이름을 입력해 주세요.'); return; }
   var lower = val.toLowerCase();
   var found = (state.data.workers || []).filter(function (w) {
     return String(w.emp_no || '').toLowerCase() === lower || String(w.name || '').toLowerCase() === lower;
@@ -1733,7 +1724,7 @@ function renderSettings() {
   html += '<div class="card"><div class="card-title">🧑‍🚒 작업자 관리 <span class="hint">' + (d.workers || []).length + '명</span></div>';
   html += (d.workers || []).length ? (d.workers || []).map(function (w) {
     return '<div class="master-row"><div class="who"><b>' + esc(w.name) + '</b>' +
-      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></div>' +
+      (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</div>' +
       '<div class="sh-actions">' +
       '<button class="mini-btn" onclick="openWorkerModal(' + jsa(w.id) + ')">수정</button>' +
       '<button class="mini-btn danger" onclick="askDeleteWorker(' + jsa(w.id) + ')">삭제</button>' +
@@ -1741,7 +1732,6 @@ function renderSettings() {
   }).join('') : '<div class="muted-sm">등록된 작업자가 없습니다.</div>';
   html += '<div class="inline-add" style="margin-top:10px">' +
     '<input id="newWorkerName" type="text" placeholder="이름">' +
-    '<input id="newWorkerEmp" type="text" placeholder="사번 (선택)" style="max-width:30%">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
   /* 블록·밸브 마스터 — 66개 블록도 검색·스크롤로 빠르게 */
@@ -2694,7 +2684,6 @@ function openWorkerModal(id) {
   var w = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
   document.getElementById('workerEditId').value = w ? w.id : '';
   document.getElementById('workerModalTitle').textContent = w ? '작업자 수정' : '작업자 등록';
-  document.getElementById('workerEmpNo').value = w ? (w.emp_no || '') : '';
   document.getElementById('workerName').value = w ? (w.name || '') : '';
   document.getElementById('workerModal').classList.add('open');
 }
@@ -2702,17 +2691,18 @@ function closeWorkerModal() { document.getElementById('workerModal').classList.r
 async function saveWorker() {
   if (!needAuth()) return;
   var id = document.getElementById('workerEditId').value;
-  var emp = (document.getElementById('workerEmpNo').value || '').trim();   // 사번은 선택 입력
   var name = (document.getElementById('workerName').value || '').trim();
-  if (!name) { toast('이름을 입력해 주세요. (사번 없이 이름만으로 등록할 수 있습니다)'); return; }
-  // 중복 체크: 이름은 항상, 사번은 입력한 경우에만
+  if (!name) { toast('이름을 입력해 주세요.'); return; }
+  // 중복 체크(이름 기준)
   var dup = (state.data.workers || []).filter(function (w) {
     if (id && String(w.id) === String(id)) return false;
-    return String(w.name).toLowerCase() === name.toLowerCase() ||
-      (emp && String(w.emp_no || '').toLowerCase() === emp.toLowerCase());
+    return String(w.name || '').toLowerCase() === name.toLowerCase();
   })[0];
-  if (dup) { toast('같은 이름' + (emp ? ' 또는 사번' : '') + '의 작업자가 이미 있습니다.'); return; }
-  var row = { emp_no: emp || '', name: name };
+  if (dup) { toast('같은 이름의 작업자가 이미 있습니다.'); return; }
+  // 사번은 더 이상 입력받지 않는다. 기존 작업자의 사번 값은 수정 시 그대로 보존한다.
+  var prev = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
+  var emp = prev ? String(prev.emp_no || '') : '';
+  var row = { emp_no: emp, name: name };
   try {
     if (isLive()) {
       if (id) await sbPatch('valve_workers', id, row);
@@ -2739,7 +2729,6 @@ async function saveWorker() {
 function addWorkerInline() {
   if (!needAuth()) return;
   document.getElementById('workerEditId').value = '';
-  document.getElementById('workerEmpNo').value = (document.getElementById('newWorkerEmp').value || '').trim();
   document.getElementById('workerName').value = (document.getElementById('newWorkerName').value || '').trim();
   if (!document.getElementById('workerName').value) { toast('이름을 입력해 주세요.'); return; }
   document.getElementById('workerModalTitle').textContent = '작업자 등록';
