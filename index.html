@@ -114,6 +114,10 @@
 
   /* ---------- 툴바 ---------- */
   .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  /* 차단 현황 상단 필터(정렬 · 블록 · 기간): 모바일에서도 한 줄 3열 균등 배치 */
+  .toolbar.toolbar-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .toolbar.toolbar-3 .field-inline { min-width: 0; }
+  .toolbar.toolbar-3 select { min-width: 0; width: 100%; }
   .toolbar .field-inline { display: flex; flex-direction: column; gap: 3px; }
   .toolbar label { font-size: 10.5px; font-weight: 700; color: var(--muted); padding-left: 2px; }
   select, input[type="text"], input[type="search"], input[type="datetime-local"], input[type="date"], input[type="password"] {
@@ -326,11 +330,12 @@
     display: flex; z-index: 40; padding-bottom: env(safe-area-inset-bottom);
   }
   .nav-btn {
-    flex: 1; border: none; background: none; display: flex; flex-direction: column;
+    flex: 1 1 0; min-width: 0; border: none; background: none; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 2px;
     font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 0;
   }
   .nav-btn .nav-icon { font-size: 17px; line-height: 1; }
+  .nav-label { position: relative; display: block; max-width: 100%; white-space: nowrap; }
   /* 소화전 아이콘: 이모지 대신 직접 그린 빨간 인라인 SVG */
   .hyd-svg { display: block; fill: currentColor; }
   .nav-icon.hyd { color: #dc2626; opacity: 0.62; }
@@ -338,8 +343,21 @@
   .nav-icon.hyd .hyd-svg { width: 18px; height: 18px; }
   .nav-btn.active { color: #b91c1c; }
   .nav-btn .dot {
-    font-size: 9px; font-weight: 800; background: var(--danger); color: #fff;
-    padding: 0 4px; border-radius: 999px; margin-left: 2px;
+    position: absolute; top: -4px; right: -12px; line-height: 1.4;
+    font-size: 8.5px; font-weight: 800; background: var(--danger); color: #fff;
+    padding: 0 3px; border-radius: 999px;
+  }
+  /* 하단 5탭(차단 현황 · 소화전 고장 · 블록 현황 · 수정 내역 · 설정)이
+     360~390px 모바일 폭에서도 줄바꿈·잘림 없이 한 줄에 들어가도록 폭·패딩·글자 크기 조정 */
+  @media (max-width: 390px) {
+    nav.bottom-nav { height: 60px; }
+    .nav-btn { font-size: 10px; letter-spacing: -0.2px; padding: 0 1px; }
+    .nav-btn .nav-icon { font-size: 16px; }
+    .nav-icon.hyd .hyd-svg { width: 17px; height: 17px; }
+    /* 차단 현황 필터 3열: 좁은 폭에서 글자가 잘리지 않게 컴팩트하게 */
+    .toolbar { gap: 6px; }
+    .toolbar.toolbar-3 label { font-size: 10px; padding-left: 1px; }
+    .toolbar.toolbar-3 select { padding: 8px 6px; font-size: 11.5px; letter-spacing: -0.2px; }
   }
   .fab {
     position: fixed; right: 14px; bottom: 76px; z-index: 45;
@@ -732,16 +750,19 @@
 
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="status" onclick="switchTab('status')">
-    <span class="nav-icon">🚒</span><span>차단 현황</span>
+    <span class="nav-icon">🚒</span><span class="nav-label">차단 현황</span>
   </button>
   <button class="nav-btn" data-tab="faults" onclick="switchTab('faults')">
-    <span class="nav-icon hyd"><svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="2.4" r="1.15"/><path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/><rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/><rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/><rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/></svg></span><span>소화전 고장</span>
+    <span class="nav-icon hyd"><svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="2.4" r="1.15"/><path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/><rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/><rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/><rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/></svg></span><span class="nav-label">소화전 고장</span>
+  </button>
+  <button class="nav-btn" data-tab="blocks" onclick="switchTab('blocks')">
+    <span class="nav-icon">🚧</span><span class="nav-label">블록 현황</span>
   </button>
   <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
-    <span class="nav-icon">🕒</span><span>수정 내역</span>
+    <span class="nav-icon">🕒</span><span class="nav-label">수정 내역</span>
   </button>
   <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
-    <span class="nav-icon">⚙️</span><span>설정</span>
+    <span class="nav-icon">⚙️</span><span class="nav-label">설정</span>
   </button>
 </nav>
 
@@ -1812,7 +1833,7 @@ function blockFilterOptions() {
 }
 
 /* ---------------- 8. 렌더 ---------------- */
-var TABS = ['status', 'faults', 'logs', 'settings'];
+var TABS = ['status', 'faults', 'blocks', 'logs', 'settings'];
 function switchTab(tab) {
   if (TABS.indexOf(tab) < 0) tab = 'status';
   state.tab = tab;
@@ -1858,6 +1879,7 @@ function render() {
   var body = '';
   if (state.tab === 'status') body = renderStatus();
   else if (state.tab === 'faults') body = renderFaults();
+  else if (state.tab === 'blocks') body = renderBlocks();
   else if (state.tab === 'logs') body = renderLogs();
   else body = renderSettings();
   main.innerHTML = (isViewOnly() ? renderReadonlyNote() : '') + body;
@@ -1919,7 +1941,7 @@ function renderStatus() {
 
   var f = state.filters;
   var blockOpts = blockFilterOptions();
-  html += '<div class="toolbar">' +
+  html += '<div class="toolbar toolbar-3">' +
     '<div class="field-inline"><label>정렬</label><select onchange="setFilter(\'sort\', this.value)">' +
     '<option value="desc"' + (f.sort === 'desc' ? ' selected' : '') + '>최신순</option>' +
     '<option value="asc"' + (f.sort === 'asc' ? ' selected' : '') + '>오래된순</option>' +
@@ -2797,40 +2819,7 @@ function renderSettings() {
     '<input id="newWorkerName" type="text" placeholder="이름">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
-  /* 🚧 블록별 차단 현황 — 지금 미개방(reopened === false) 밸브가 있는 블록만 실시간 집계 */
-  html += renderBlockedSummaryCard();
-
-  /* 🗂️ 블록 · 밸브 목록 관리 — 기본 접힘. 블록 추가·밸브 추가/삭제 기능은 그대로 유지 */
-  html += '<div class="card"><div class="card-title" style="cursor:pointer" onclick="toggleMasterManage()">' +
-    '<span>🗂️ 블록 · 밸브 목록 관리</span>' +
-    '<span class="hint">' + sortedBlocks().length + '블록 · 추가/삭제 <span class="bk-caret" id="masterCaret" style="margin-left:4px">▾</span></span></div>' +
-    '<div id="blockMasterManage" style="display:none">';
-  html += '<div class="inline-add" style="margin-bottom:8px">' +
-    '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
-    '<button type="button" onclick="clearBlockSearch()">전체</button></div>';
-  html += '<div class="bm-wrap" id="blockMasterList">';
-  sortedBlocks().forEach(function (b) {
-    var vs = valvesOfBlock(b.id);
-    html += '<div class="bk-row" data-name="' + esc(b.name) + '">' +
-      '<button type="button" class="bk-head" onclick="toggleBlockBody(' + jsa(b.id) + ')">' +
-      '<span class="bk-name">' + esc(b.name) + '</span>' +
-      '<span class="bk-count">밸브 ' + vs.length + '개</span>' +
-      '<span class="bk-caret">▾</span></button>' +
-      '<div class="bk-body" id="bkBody_' + esc(b.id) + '" style="display:none">';
-    html += '<div class="valve-chips">' + (vs.length ? vs.map(function (v) {
-      return '<span class="vchip">' + esc(v.name) +
-        '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
-    }).join('') : '<span class="muted-sm">등록된 밸브가 없습니다.</span>') + '</div>';
-    html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 12-5)">' +
-      '<button onclick="addValveInline(' + jsa(b.id) + ')">추가</button></div>';
-    html += '<div class="row-2" style="margin-top:8px"><button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
-    html += '</div></div>';
-  });
-  html += '</div>';
-  html += '<div id="blockEmpty" class="muted-sm" style="display:none; padding:6px 2px">일치하는 블록이 없습니다.</div>';
-  html += '<div class="inline-add" style="margin-top:10px">' +
-    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 67블록)">' +
-    '<button onclick="addBlockInline()">추가</button></div></div></div>';
+  /* 블록 관련 섹션(블록별 차단 현황 · 블록/밸브 목록)은 하단 '블록 현황' 탭으로 분리됨 */
 
   /* QR — 전체 공용 접속 QR 1개 (링크 복사 · 크게 보기/인쇄) */
   var base = qrBase();
@@ -2862,7 +2851,52 @@ function renderSettings() {
   return html;
 }
 
-/* 설정 탭: 블록별 차단 현황 — 현재 미개방 밸브를 블록별로 묶어 집계 */
+/* ---------------- 8-1. 블록 현황 탭 ---------------- */
+/* 하단 '블록 현황' 탭 — 지금 잠긴 밸브가 있는 블록 요약 + 블록·밸브 목록 관리(추가·삭제) */
+function renderBlocks() {
+  var html = '';
+  html += '<div class="muted-sm" style="padding:2px 2px 8px">지금 밸브가 잠겨 있는 블록만 모아 보여 줍니다. 블록을 누르면 차단된 밸브 목록이 펼쳐집니다.</div>';
+  html += renderBlockedSummaryCard();
+  html += renderBlockMasterCard();
+  return html;
+}
+
+/* 🗂️ 블록 · 밸브 목록 관리 — 기본 접힘. 블록 추가·밸브 추가/삭제 기능은 그대로 유지 */
+function renderBlockMasterCard() {
+  var html = '<div class="card"><div class="card-title" style="cursor:pointer" onclick="toggleMasterManage()">' +
+    '<span>🗂️ 블록 · 밸브 목록 관리</span>' +
+    '<span class="hint">' + sortedBlocks().length + '블록 · 추가/삭제 <span class="bk-caret" id="masterCaret" style="margin-left:4px">▾</span></span></div>' +
+    '<div id="blockMasterManage" style="display:none">';
+  html += '<div class="inline-add" style="margin-bottom:8px">' +
+    '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
+    '<button type="button" onclick="clearBlockSearch()">전체</button></div>';
+  html += '<div class="bm-wrap" id="blockMasterList">';
+  sortedBlocks().forEach(function (b) {
+    var vs = valvesOfBlock(b.id);
+    html += '<div class="bk-row" data-name="' + esc(b.name) + '">' +
+      '<button type="button" class="bk-head" onclick="toggleBlockBody(' + jsa(b.id) + ')">' +
+      '<span class="bk-name">' + esc(b.name) + '</span>' +
+      '<span class="bk-count">밸브 ' + vs.length + '개</span>' +
+      '<span class="bk-caret">▾</span></button>' +
+      '<div class="bk-body" id="bkBody_' + esc(b.id) + '" style="display:none">';
+    html += '<div class="valve-chips">' + (vs.length ? vs.map(function (v) {
+      return '<span class="vchip">' + esc(v.name) +
+        '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
+    }).join('') : '<span class="muted-sm">등록된 밸브가 없습니다.</span>') + '</div>';
+    html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 12-5)">' +
+      '<button onclick="addValveInline(' + jsa(b.id) + ')">추가</button></div>';
+    html += '<div class="row-2" style="margin-top:8px"><button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
+    html += '</div></div>';
+  });
+  html += '</div>';
+  html += '<div id="blockEmpty" class="muted-sm" style="display:none; padding:6px 2px">일치하는 블록이 없습니다.</div>';
+  html += '<div class="inline-add" style="margin-top:10px">' +
+    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 67블록)">' +
+    '<button onclick="addBlockInline()">추가</button></div></div></div>';
+  return html;
+}
+
+/* 블록 현황 탭: 블록별 차단 현황 — 현재 미개방 밸브를 블록별로 묶어 집계 */
 /* 자연 정렬: '2-2' < '2-9' < '2-10', '1-1' < '1-10' */
 function cmpNatural(a, b) {
   var sa = String(a == null ? '' : a), sb = String(b == null ? '' : b);
@@ -2934,7 +2968,7 @@ function blockedBlockGroups() {
   });
   return groups;
 }
-/* 설정 탭: 현재 차단 중인 블록 요약 카드 (미개방 밸브 1개 이상인 블록만 노출) */
+/* 블록 현황 탭: 현재 차단 중인 블록 요약 카드 (미개방 밸브 1개 이상인 블록만 노출) */
 function renderBlockedSummaryCard() {
   var groups = blockedBlockGroups();
   var total = groups.reduce(function (sum, g) { return sum + g.valves.length; }, 0);
@@ -2981,7 +3015,7 @@ function toggleMasterManage() {
   if (c) c.textContent = open ? '▴' : '▾';
 }
 
-/* 설정 탭: 블록 마스터 검색·펼치기 */
+/* 블록 현황 탭: 블록 마스터 검색·펼치기 */
 function filterBlockMaster(q) {
   var el = document.getElementById('blockMasterList');
   if (!el) return;
@@ -4602,6 +4636,7 @@ window.__app = {
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
   blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
   toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage,
+  renderBlocks: renderBlocks, renderBlockMasterCard: renderBlockMasterCard,
   /* 소화전 고장 */
   renderFaults: renderFaults, renderFaultCard: renderFaultCard, setFaultFilter: setFaultFilter, setFaultBlock: setFaultBlock,
   toggleFaultDone: toggleFaultDone, toggleFaultExpand: toggleFaultExpand, hydrants: hydrants, hydrantsSorted: hydrantsSorted,
