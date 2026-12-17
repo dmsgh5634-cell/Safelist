@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#7f1d1d" />
+<title>소화전 블록 밸브 개폐 관리</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --surface: #ffffff;
+    --primary: #14233d;
+    --primary-2: #1f3355;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --danger-line: #fecaca;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --success: #047857;
+    --success-soft: #ecfdf5;
+    --border: #dfe4ee;
+    --text: #111827;
+    --muted: #6b7280;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 92px;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font-family: inherit; }
+
+  /* ---------- header ---------- */
+  header {
+    position: sticky; top: 0; z-index: 30;
+    background: linear-gradient(180deg, #7f1d1d 0%, #991b1b 100%);
+    color: #fff;
+    padding: 10px 12px 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.14);
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .header-title { font-size: 15px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2; }
+  .header-title small { display: block; font-size: 10.5px; font-weight: 500; opacity: 0.78; letter-spacing: 0; margin-top: 2px; }
+  .head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .mode-badge {
+    font-size: 10px; padding: 3px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.16); color: #f3e8e8; white-space: nowrap;
+  }
+  .mode-badge.live { background: #10b981; color: #fff; font-weight: 700; }
+  .mode-badge.error { background: #f59e0b; color: #111827; font-weight: 700; }
+  .worker-chip {
+    border: 1px solid rgba(255,255,255,0.32);
+    background: rgba(255,255,255,0.13);
+    color: #fff; font-size: 11px; font-weight: 700;
+    padding: 5px 9px; border-radius: 999px; cursor: pointer;
+    max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .worker-chip.readonly { background: rgba(0,0,0,0.18); border-style: dashed; }
+  .block-banner {
+    margin-top: 8px; background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px; padding: 7px 10px; font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .block-banner b { font-weight: 800; }
+  .block-banner button {
+    border: none; background: rgba(255,255,255,0.9); color: #7f1d1d;
+    font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px; cursor: pointer;
+  }
+
+  main { max-width: 560px; margin: 0 auto; padding: 12px 12px 20px; }
+
+  /* ---------- 공통 ---------- */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px; margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(16,24,40,0.04);
+  }
+  .card-title { font-size: 13px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card-title span.hint { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .muted-sm { font-size: 11.5px; color: var(--muted); }
+  .empty-box {
+    text-align: center; padding: 34px 16px; color: var(--muted); font-size: 13px;
+    background: var(--surface); border-radius: var(--radius); border: 1px dashed var(--border); line-height: 1.6;
+  }
+  .section-label {
+    font-size: 12px; font-weight: 800; color: var(--primary);
+    margin: 4px 2px 8px; display: flex; align-items: center; gap: 6px;
+  }
+  .section-label .count { font-weight: 600; color: var(--muted); font-size: 11.5px; }
+
+  /* ---------- 요약 ---------- */
+  .stat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 8px; text-align: center;
+  }
+  .stat b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -0.5px; }
+  .stat span { font-size: 10.5px; color: var(--muted); }
+  .stat.closed b { color: var(--danger); }
+  .stat.partial b { color: var(--warn); }
+  .stat.open b { color: var(--success); }
+
+  /* ---------- 툴바 ---------- */
+  .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .toolbar .field-inline { display: flex; flex-direction: column; gap: 3px; }
+  .toolbar label { font-size: 10.5px; font-weight: 700; color: var(--muted); padding-left: 2px; }
+  select, input[type="text"], input[type="search"], input[type="datetime-local"], input[type="date"], input[type="password"] {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 13px; background: #fff; color: var(--text); font-family: inherit;
+  }
+  select { appearance: none; background-image: none; }
+  .range-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px; font-weight: 600;
+  }
+  .switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch i {
+    position: absolute; inset: 0; background: #cbd5e1; border-radius: 999px; transition: background 0.15s;
+  }
+  .switch i::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    background: #fff; border-radius: 50%; transition: transform 0.15s; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i::after { transform: translateX(18px); }
+
+  /* ---------- 차단 카드 ---------- */
+  .sh-card {
+    background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--danger);
+    border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(16,24,40,0.04);
+  }
+  .sh-card.partial { border-left-color: #f59e0b; }
+  .sh-card.is-done { border-left-color: var(--success); opacity: 0.86; }
+  .sh-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .sh-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .block-badge {
+    background: var(--primary); color: #fff; font-size: 11.5px; font-weight: 800;
+    padding: 3px 8px; border-radius: 7px; white-space: nowrap;
+  }
+  .sh-date { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .status-badge {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line);
+  }
+  .status-badge.partial { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+  .status-badge.all { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
+  .progress { height: 5px; background: #eef1f6; border-radius: 999px; overflow: hidden; margin: 9px 0 8px; }
+  .progress i { display: block; height: 100%; background: var(--success); border-radius: 999px; transition: width 0.2s; }
+  .sh-reason { font-size: 13px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
+  .sh-note { font-size: 11.5px; color: var(--muted); margin-top: 3px; word-break: keep-all; }
+  .valve-list { margin: 9px 0 4px; border-top: 1px dashed var(--border); }
+  .valve-row {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 2px; border-bottom: 1px solid #f1f4f9; cursor: pointer;
+  }
+  .valve-row:last-child { border-bottom: none; }
+  .valve-row input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none;
+    width: 21px; height: 21px; border: 2px solid #c7d0de; border-radius: 6px;
+    background: #fff; flex-shrink: 0; margin: 0; position: relative; cursor: pointer;
+  }
+  .valve-row input[type="checkbox"]:checked { background: var(--success); border-color: var(--success); }
+  .valve-row input[type="checkbox"]:checked::after {
+    content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;
+    border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+  }
+  .valve-body { flex: 1; min-width: 0; }
+  .valve-name {
+    display: block; font-size: 13.5px; font-weight: 700; word-break: keep-all; line-height: 1.3;
+  }
+  .valve-row.done .valve-name {
+    text-decoration: line-through;
+    text-decoration-color: #dc2626;
+    text-decoration-thickness: 2px;
+    color: #b91c1c;
+  }
+  .valve-meta { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .valve-row.done .valve-meta { color: var(--success); }
+  .valve-state {
+    font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    background: var(--danger-soft); color: var(--danger); flex-shrink: 0;
+  }
+  .valve-row.done .valve-state { background: var(--success-soft); color: var(--success); }
+  .sh-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f4f9;
+  }
+  .sh-who { font-size: 10.5px; color: var(--muted); }
+  .sh-actions { display: flex; gap: 6px; }
+  .mini-btn {
+    border: 1px solid var(--border); background: #f8fafc; color: var(--primary);
+    font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .mini-btn.danger { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+  .mini-btn:active { filter: brightness(0.94); }
+  .icon-btn {
+    border: none; background: transparent; font-size: 15px; color: #94a3b8;
+    padding: 4px 6px; cursor: pointer;
+  }
+
+  /* ---------- 이력 ---------- */
+  .log-filter { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; }
+  .log-filter::-webkit-scrollbar { display: none; }
+  .fchip {
+    border: 1px solid var(--border); background: #fff; color: var(--muted);
+    font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .fchip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .log-row {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 11px; margin-bottom: 8px;
+  }
+  .log-icon {
+    width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+    background: #f1f5f9;
+  }
+  .log-icon.create { background: var(--danger-soft); }
+  .log-icon.reopen { background: var(--success-soft); }
+  .log-icon.unreopen { background: var(--warn-soft); }
+  .log-icon.edit { background: #eef2ff; }
+  .log-icon.delete { background: #f3f4f6; }
+  .log-main { flex: 1; min-width: 0; }
+  .log-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+  .log-act { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: #f1f5f9; color: #475569; }
+  .log-act.create { background: var(--danger-soft); color: var(--danger); }
+  .log-act.reopen { background: var(--success-soft); color: var(--success); }
+  .log-act.unreopen { background: var(--warn-soft); color: var(--warn); }
+  .log-act.edit { background: #eef2ff; color: #4338ca; }
+  .log-act.delete { background: #f3f4f6; color: #4b5563; }
+  .log-block { font-size: 12px; font-weight: 800; }
+  .log-detail { font-size: 12.5px; color: #374151; line-height: 1.4; word-break: keep-all; margin-bottom: 2px; }
+  .log-meta { font-size: 10.5px; color: var(--muted); }
+  .log-meta b { color: #334155; font-weight: 700; }
+
+  /* ---------- 설정 ---------- */
+  .master-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid #f1f4f9; font-size: 13px;
+  }
+  .master-row:last-child { border-bottom: none; }
+  .master-row .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .master-row .who b { font-weight: 700; }
+  .master-row .who .emp { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .block-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px; margin-bottom: 9px; background: #fcfdff; }
+  .block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .block-head .bh-left { display: flex; align-items: baseline; gap: 6px; }
+  .block-head b { font-size: 13px; }
+  .valve-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .vchip {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #fff; border: 1px solid var(--border); border-radius: 999px;
+    font-size: 11.5px; padding: 4px 6px 4px 10px; color: #334155; max-width: 100%;
+  }
+  .vchip button {
+    border: none; background: #fee2e2; color: var(--danger); border-radius: 50%;
+    width: 17px; height: 17px; font-size: 10px; line-height: 1; cursor: pointer; padding: 0;
+  }
+  .inline-add { display: flex; gap: 6px; }
+  .inline-add input { flex: 1; font-size: 12.5px; padding: 7px 9px; }
+  .inline-add button {
+    border: none; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700;
+    padding: 0 12px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  }
+  .qr-item { border-top: 1px solid #f1f4f9; padding: 10px 0; display: flex; gap: 10px; align-items: center; }
+  .qr-item:first-of-type { border-top: none; }
+  .qr-item canvas { width: 74px; height: 74px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0; background: #fff; image-rendering: pixelated; }
+  .qr-info { flex: 1; min-width: 0; }
+  .qr-info b { font-size: 12.5px; display: block; margin-bottom: 2px; }
+  .qr-url { font-size: 10.5px; color: var(--accent); word-break: break-all; line-height: 1.35; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; background: #f1f5f9; color: #334155;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); }
+  .btn-full { width: 100%; padding: 12px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+  .btn-full.ghost { background: #f1f5f9; color: #334155; margin-top: 8px; }
+  .btn-full.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); margin-top: 8px; }
+
+  /* ---------- 하단 탭 / FAB ---------- */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 62px;
+    background: #fff; border-top: 1px solid var(--border);
+    display: flex; z-index: 40; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-btn {
+    flex: 1; border: none; background: none; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+    font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 0;
+  }
+  .nav-btn .nav-icon { font-size: 17px; line-height: 1; }
+  .nav-btn.active { color: #b91c1c; }
+  .nav-btn .dot {
+    font-size: 9px; font-weight: 800; background: var(--danger); color: #fff;
+    padding: 0 4px; border-radius: 999px; margin-left: 2px;
+  }
+  .fab {
+    position: fixed; right: 14px; bottom: 76px; z-index: 45;
+    height: 48px; padding: 0 18px 0 15px; border-radius: 999px; border: none;
+    background: var(--danger); color: #fff; font-size: 14px; font-weight: 800;
+    box-shadow: 0 6px 16px rgba(220,38,38,0.34); cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .fab:active { transform: translateY(1px); }
+
+  /* ---------- 모달 ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    display: none; align-items: flex-end; justify-content: center; z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    background: var(--surface); width: 100%; max-width: 560px;
+    border-radius: 18px 18px 0 0; padding: 16px 15px calc(22px + env(safe-area-inset-bottom));
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-sheet.center { border-radius: 16px; margin-bottom: 12vh; max-width: 380px; }
+  .modal-backdrop.center-back { align-items: center; }
+  .modal-title {
+    font-size: 15.5px; font-weight: 800; margin: 0 0 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .modal-close { border: none; background: #f1f5f9; color: #64748b; width: 28px; height: 28px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .chip-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .pchip {
+    border: 1px solid var(--border); background: #fff; color: #334155;
+    font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 9px; cursor: pointer;
+  }
+  .pchip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .pchip.reason.on { background: #b91c1c; border-color: #b91c1c; }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .selchip {
+    display: inline-flex; align-items: center; gap: 5px; background: #eef2ff; border: 1px solid #c7d2fe;
+    color: #3730a3; font-size: 12px; font-weight: 700; padding: 5px 6px 5px 10px; border-radius: 999px;
+  }
+  .selchip button { border: none; background: #e0e7ff; color: #4338ca; width: 17px; height: 17px; border-radius: 50%; font-size: 10px; cursor: pointer; padding: 0; line-height: 1; }
+  .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+  .auth-who {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 1px solid var(--border); background: #fff; border-radius: 11px;
+    padding: 10px 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;
+  }
+  .auth-who:active { background: var(--accent-soft); }
+  .auth-who .emp { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .modal-msg { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-bottom: 12px; }
+  .confirm-msg-box { font-size: 13px; line-height: 1.6; color: #374151; margin-bottom: 14px; word-break: keep-all; }
+  #confirmOk.danger { background: var(--danger); }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 82px; transform: translate(-50%, 12px);
+    background: rgba(17,24,39,0.94); color: #fff; font-size: 12.5px; font-weight: 600;
+    padding: 9px 14px; border-radius: 999px; z-index: 80; opacity: 0;
+    transition: opacity 0.18s, transform 0.18s; max-width: 88vw; text-align: center;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <div class="header-title">🚒 소화전 블록 밸브 개폐 관리<small>QR 스캔 → 차단 등록 · 재개방 · 이력 자동 기록</small></div>
+    <div class="head-right">
+      <span id="modeBadge" class="mode-badge">로컬 체험</span>
+      <button id="workerChip" class="worker-chip readonly" onclick="openAuthModal()">🔒 조회 모드</button>
+    </div>
+  </div>
+  <div id="blockBanner" class="block-banner" style="display:none"></div>
+</header>
+
+<main id="appMain"></main>
+
+<button id="fab" class="fab" onclick="openShutdownModal()">＋ 차단 등록</button>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="status" onclick="switchTab('status')">
+    <span class="nav-icon">🚒</span><span>차단 현황</span>
+  </button>
+  <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
+    <span class="nav-icon">🕒</span><span>수정 내역</span>
+  </button>
+  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+    <span class="nav-icon">⚙️</span><span>설정</span>
+  </button>
+</nav>
+
+<!-- 작업자 인증 / 전환 -->
+<div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="authTitle">작업자 인증</span>
+      <button class="modal-close" onclick="closeAuthModal()">✕</button>
+    </div>
+    <div id="authMsg" class="modal-msg">차단 등록·재개방 등 밸브 상태 변경에는 작업자 인증이 필요합니다.</div>
+    <div id="authList" class="auth-pick"></div>
+    <div class="field">
+      <label>사번 또는 이름 직접 입력</label>
+      <input id="authInput" type="text" placeholder="예: 1001 또는 김소방" autocomplete="off" />
+    </div>
+    <button class="btn-full" onclick="submitAuth()">이 작업자로 시작</button>
+    <button id="authLogout" class="btn-full ghost" style="display:none" onclick="logoutWorker()">작업자 해제 (조회 전용)</button>
+    <button class="btn-full ghost" onclick="closeAuthModal()">조회만 하기</button>
+  </div>
+</div>
+
+<!-- 차단 등록 / 수정 -->
+<div id="shModal" class="modal-backdrop" onclick="if(event.target===this) closeShutdownModal()">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="shTitle">차단 등록</span>
+      <button class="modal-close" onclick="closeShutdownModal()">✕</button>
+    </div>
+    <input type="hidden" id="shEditId" />
+    <div class="field">
+      <label>차단 일시 *</label>
+      <input id="shDate" type="datetime-local" />
+    </div>
+    <div class="field">
+      <label>블록 *</label>
+      <select id="shBlock" onchange="onBlockChange()"></select>
+      <input id="shBlockCustom" type="text" placeholder="블록명 직접 입력 (예: 5블록)" style="display:none; margin-top:6px" />
+    </div>
+    <div class="field">
+      <label>밸브 * <span class="muted-sm">— 여러 개를 한 번에 등록할 수 있습니다</span></label>
+      <div id="shValveMaster" class="chip-pick"></div>
+      <div class="inline-add">
+        <input id="shValveInput" type="text" placeholder="밸브명 직접 입력 (쉼표로 여러 개)" />
+        <button type="button" onclick="addValveFromInput()">추가</button>
+      </div>
+      <div id="shValveChips" class="chip-list"></div>
+    </div>
+    <div class="field">
+      <label>차단 사유</label>
+      <div id="shReasonQuick" class="chip-pick"></div>
+      <input id="shReason" type="text" placeholder="예: 소방 배관 수리" />
+    </div>
+    <div class="field">
+      <label>메모 (선택)</label>
+      <input id="shNote" type="text" placeholder="예: 소방서 통보 완료, 2시간 내 복구 예정" />
+    </div>
+    <button class="btn-full" onclick="saveShutdown()">저장</button>
+    <button id="shDelBtn" class="btn-full danger" style="display:none" onclick="askDeleteShutdownFromModal()">이 차단 건 삭제</button>
+  </div>
+</div>
+
+<!-- 작업자 등록/수정 -->
+<div id="workerModal" class="modal-backdrop" onclick="if(event.target===this) closeWorkerModal()">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="workerModalTitle">작업자 등록</span>
+      <button class="modal-close" onclick="closeWorkerModal()">✕</button>
+    </div>
+    <input type="hidden" id="workerEditId" />
+    <div class="field"><label>사번</label><input id="workerEmpNo" type="text" placeholder="예: 1001" /></div>
+    <div class="field"><label>이름 *</label><input id="workerName" type="text" placeholder="예: 김소방" /></div>
+    <button class="btn-full" onclick="saveWorker()">저장</button>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div id="confirmModal" class="modal-backdrop center-back" onclick="if(event.target===this) resolveConfirm(false)">
+  <div class="modal-sheet center">
+    <div class="modal-title"><span id="confirmTitle">확인</span></div>
+    <div id="confirmMsg" class="confirm-msg-box"></div>
+    <div class="row-2">
+      <button class="btn" onclick="resolveConfirm(false)">취소</button>
+      <button id="confirmOk" class="btn primary danger" onclick="resolveConfirm(true)">확인</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =============================================================
+   소화전 블록 밸브 개폐 관리 시스템
+   - 단일 HTML (외부 라이브러리 없음)
+   - 로컬 체험 모드(localStorage) / Supabase 실시간 DB 모드 자동 전환
+   ============================================================= */
+
+/* ---------------- 0. 상수 · 상태 ---------------- */
+var LS = {
+  worker: 'vl_worker',
+  tab: 'vl_tab',
+  data: 'vl_data_v1',
+  cfg: 'vl_sb',
+  seen: 'vl_seen'
+};
+
+var QUICK_REASONS = ['소방 배관 수리', '누수', '소방대 가압', '오작동 점검', '배관 교체', '밸브 교체'];
+
+var ACTION_META = {
+  create:   { label: '차단 등록', icon: '🚧' },
+  reopen:   { label: '재개방',   icon: '✅' },
+  unreopen: { label: '재개방 취소', icon: '↩️' },
+  edit:     { label: '정보 수정', icon: '✏️' },
+  delete:   { label: '기록 삭제', icon: '🗑️' }
+};
+
+var state = {
+  tab: 'status',
+  authedWorker: null,
+  cfg: { url: '', key: '' },
+  data: { workers: [], blocks: [], valves: [], shutdowns: [], items: [], logs: [] },
+  filters: { sort: 'desc', block: 'all', period: 'all', from: '', to: '', includeDone: false },
+  logFilter: 'all',
+  logWorker: 'all',
+  pendingValves: [],
+  blockParam: '',
+  doneOpen: false,
+  liveError: ''
+};
+
+/* ---------------- 1. 유틸 ---------------- */
+function uid() {
+  if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
+    try { return crypto.randomUUID(); } catch (e) {}
+  }
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+}
+function nowIso() { return new Date().toISOString(); }
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+// HTML 속성 안의 JS 인자로 안전하게 넣기 위한 직렬화
+function jsa(v) { return esc(JSON.stringify(v == null ? '' : v)); }
+function fmtDateTime(iso) {
+  if (!iso) return '-';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '-';
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+    ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function fmtShort(iso) {
+  if (!iso) return '-';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '-';
+  return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function toLocalInputValue(iso) {
+  var d = iso ? new Date(iso) : new Date();
+  if (isNaN(d.getTime())) d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+    'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function startOfDay(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+
+/* ---------------- 2. 확인 모달 ---------------- */
+var confirmCb = null;
+function askConfirm(opts) {
+  return new Promise(function (resolve) {
+    document.getElementById('confirmTitle').textContent = opts.title || '확인';
+    document.getElementById('confirmMsg').innerHTML = opts.message || '';
+    var ok = document.getElementById('confirmOk');
+    ok.textContent = opts.okLabel || '확인';
+    ok.classList.toggle('danger', opts.danger !== false);
+    confirmCb = resolve;
+    document.getElementById('confirmModal').classList.add('open');
+  });
+}
+function resolveConfirm(v) {
+  var modal = document.getElementById('confirmModal');
+  if (modal) modal.classList.remove('open');
+  var cb = confirmCb;
+  confirmCb = null;
+  if (cb) cb(!!v);
+}
+
+/* ---------------- 3. 로컬 체험 데이터 ---------------- */
+function seedData() {
+  var now = Date.now();
+  var H = 3600 * 1000;
+  var w1 = 'w-1001', w2 = 'w-1002', w3 = 'w-1003';
+  var b1 = 'blk-1', b2 = 'blk-2', b3 = 'blk-3', b4 = 'blk-4';
+  var s1 = 'sd-1', s2 = 'sd-2', s3 = 'sd-3';
+  return {
+    workers: [
+      { id: w1, emp_no: '1001', name: '김소방', active: true },
+      { id: w2, emp_no: '1002', name: '이안전', active: true },
+      { id: w3, emp_no: '1003', name: '박점검', active: true }
+    ],
+    blocks: [
+      { id: b1, name: '1블록', sort_order: 1 },
+      { id: b2, name: '2블록', sort_order: 2 },
+      { id: b3, name: '3블록', sort_order: 3 },
+      { id: b4, name: '4블록', sort_order: 4 }
+    ],
+    valves: [
+      { id: 'v11', block_id: b1, name: '1블록 인입 밸브', sort_order: 1 },
+      { id: 'v12', block_id: b1, name: '101호 메인', sort_order: 2 },
+      { id: 'v13', block_id: b1, name: '102호 메인', sort_order: 3 },
+      { id: 'v14', block_id: b1, name: '옥상 1번 소화전', sort_order: 4 },
+      { id: 'v21', block_id: b2, name: '2블록 인입 밸브', sort_order: 1 },
+      { id: 'v22', block_id: b2, name: '201호 메인', sort_order: 2 },
+      { id: 'v23', block_id: b2, name: '202호 메인', sort_order: 3 },
+      { id: 'v24', block_id: b2, name: '옥상 2번 소화전', sort_order: 4 },
+      { id: 'v31', block_id: b3, name: '3블록 인입 밸브', sort_order: 1 },
+      { id: 'v32', block_id: b3, name: '301호 메인', sort_order: 2 },
+      { id: 'v33', block_id: b3, name: '302호 메인', sort_order: 3 },
+      { id: 'v41', block_id: b4, name: '4블록 인입 밸브', sort_order: 1 },
+      { id: 'v42', block_id: b4, name: '401호 메인', sort_order: 2 },
+      { id: 'v43', block_id: b4, name: '지하 기계실 메인', sort_order: 3 }
+    ],
+    shutdowns: [
+      { id: s1, block_id: b1, block_name: '1블록', reason: '소방 배관 수리', shutdown_at: new Date(now - 26 * H).toISOString(), note: '2시간 내 복구 예정', created_by_emp_no: '1001', created_by_name: '김소방', created_at: new Date(now - 26 * H).toISOString(), updated_at: new Date(now - 26 * H).toISOString() },
+      { id: s2, block_id: b3, block_name: '3블록', reason: '누수', shutdown_at: new Date(now - 5 * H).toISOString(), note: '', created_by_emp_no: '1002', created_by_name: '이안전', created_at: new Date(now - 5 * H).toISOString(), updated_at: new Date(now - 5 * H).toISOString() },
+      { id: s3, block_id: b2, block_name: '2블록', reason: '소방대 가압', shutdown_at: new Date(now - 50 * H).toISOString(), note: '', created_by_emp_no: '1001', created_by_name: '김소방', created_at: new Date(now - 50 * H).toISOString(), updated_at: new Date(now - 20 * H).toISOString() }
+    ],
+    items: [
+      { id: 'si-1', shutdown_id: s1, valve_name: '1블록 인입 밸브', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
+      { id: 'si-2', shutdown_id: s1, valve_name: '101호 메인', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '1002', reopened_by_name: '이안전', sort_order: 2 },
+      { id: 'si-3', shutdown_id: s1, valve_name: '102호 메인', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 3 },
+      { id: 'si-4', shutdown_id: s2, valve_name: '3블록 인입 밸브', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
+      { id: 'si-5', shutdown_id: s2, valve_name: '301호 메인', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 },
+      { id: 'si-6', shutdown_id: s3, valve_name: '2블록 인입 밸브', reopened: true, reopened_at: new Date(now - 21 * H).toISOString(), reopened_by_emp_no: '1001', reopened_by_name: '김소방', sort_order: 1 },
+      { id: 'si-7', shutdown_id: s3, valve_name: '201호 메인', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '1001', reopened_by_name: '김소방', sort_order: 2 }
+    ],
+    logs: [
+      { id: 'lg-1', shutdown_id: s2, action: 'create', block_name: '3블록', valve_name: '', detail: '밸브 2개 차단 등록: 3블록 인입 밸브, 301호 메인', actor_emp_no: '1002', actor_name: '이안전', created_at: new Date(now - 5 * H).toISOString() },
+      { id: 'lg-2', shutdown_id: s1, action: 'reopen', block_name: '1블록', valve_name: '101호 메인', detail: '재개방 완료', actor_emp_no: '1002', actor_name: '이안전', created_at: new Date(now - 20 * H).toISOString() },
+      { id: 'lg-3', shutdown_id: s3, action: 'reopen', block_name: '2블록', valve_name: '201호 메인', detail: '재개방 완료', actor_emp_no: '1001', actor_name: '김소방', created_at: new Date(now - 20 * H).toISOString() },
+      { id: 'lg-4', shutdown_id: s3, action: 'create', block_name: '2블록', valve_name: '', detail: '밸브 2개 차단 등록: 2블록 인입 밸브, 201호 메인', actor_emp_no: '1001', actor_name: '김소방', created_at: new Date(now - 50 * H).toISOString() },
+      { id: 'lg-5', shutdown_id: s1, action: 'create', block_name: '1블록', valve_name: '', detail: '밸브 3개 차단 등록: 1블록 인입 밸브, 101호 메인, 102호 메인', actor_emp_no: '1001', actor_name: '김소방', created_at: new Date(now - 26 * H).toISOString() }
+    ]
+  };
+}
+function readLocal() {
+  try {
+    var raw = localStorage.getItem(LS.data);
+    if (!raw) {
+      var seed = seedData();
+      localStorage.setItem(LS.data, JSON.stringify(seed));
+      return seed;
+    }
+    var d = JSON.parse(raw);
+    return {
+      workers: d.workers || [], blocks: d.blocks || [], valves: d.valves || [],
+      shutdowns: d.shutdowns || [], items: d.items || [], logs: d.logs || []
+    };
+  } catch (e) {
+    return seedData();
+  }
+}
+function saveLocal() {
+  try { localStorage.setItem(LS.data, JSON.stringify(state.data)); } catch (e) {}
+}
+
+/* ---------------- 4. Supabase REST ---------------- */
+function isLive() { return !!(state.cfg.url && state.cfg.key); }
+function sbBase() { return state.cfg.url.replace(/\/+$/, ''); }
+function sbHeaders(extra) {
+  var h = {
+    'apikey': state.cfg.key,
+    'Authorization': 'Bearer ' + state.cfg.key,
+    'Content-Type': 'application/json'
+  };
+  if (extra) for (var k in extra) h[k] = extra[k];
+  return h;
+}
+async function sbFetch(path, opts) {
+  opts = opts || {};
+  var res = await fetch(sbBase() + path, {
+    method: opts.method || 'GET',
+    headers: sbHeaders(opts.headers),
+    body: opts.body
+  });
+  var txt = await res.text();
+  if (!res.ok) throw new Error(res.status + ' ' + (txt || '').slice(0, 200));
+  if (!txt) return null;
+  try { return JSON.parse(txt); } catch (e) { return null; }
+}
+async function sbInsert(table, rows) {
+  return sbFetch('/rest/v1/' + table, {
+    method: 'POST',
+    headers: { 'Prefer': 'return=representation' },
+    body: JSON.stringify(rows)
+  });
+}
+async function sbPatch(table, id, patch) {
+  return sbFetch('/rest/v1/' + table + '?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH',
+    headers: { 'Prefer': 'return=minimal' },
+    body: JSON.stringify(patch)
+  });
+}
+async function sbDelete(table, id) {
+  return sbFetch('/rest/v1/' + table + '?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+}
+
+/* ---------------- 5. 데이터 로드 ---------------- */
+function setMode(kind, msg) {
+  state.liveError = '';
+  var badge = document.getElementById('modeBadge');
+  if (!badge) return;
+  badge.classList.remove('live', 'error');
+  if (kind === 'live') { badge.textContent = '실시간 DB'; badge.classList.add('live'); }
+  else if (kind === 'error') { badge.textContent = 'DB 오류'; badge.classList.add('error'); state.liveError = msg || ''; }
+  else { badge.textContent = '로컬 체험'; }
+}
+async function loadData() {
+  if (isLive()) {
+    try {
+      var r = await Promise.all([
+        sbFetch('/rest/v1/valve_workers?select=*&order=name.asc'),
+        sbFetch('/rest/v1/valve_blocks?select=*&order=sort_order.asc'),
+        sbFetch('/rest/v1/valve_valves?select=*&order=sort_order.asc'),
+        sbFetch('/rest/v1/valve_shutdowns?select=*&order=shutdown_at.desc'),
+        sbFetch('/rest/v1/valve_shutdown_items?select=*&order=sort_order.asc'),
+        sbFetch('/rest/v1/valve_logs?select=*&order=created_at.desc&limit=500')
+      ]);
+      state.data = {
+        workers: r[0] || [], blocks: r[1] || [], valves: r[2] || [],
+        shutdowns: r[3] || [], items: r[4] || [], logs: r[5] || []
+      };
+      setMode('live');
+    } catch (e) {
+      setMode('error', String(e && e.message || e));
+      state.data = readLocal();
+    }
+  } else {
+    state.data = readLocal();
+    setMode('local');
+  }
+  render();
+}
+async function refresh() {
+  if (isLive()) { await loadData(); }
+  else { saveLocal(); render(); }
+}
+
+/* ---------------- 6. 작업자 인증 ---------------- */
+function actor() { return state.authedWorker || { emp_no: '', name: '' }; }
+function workerText(name, emp) {
+  if (!name && !emp) return '-';
+  return emp ? (name + '(' + emp + ')') : name;
+}
+function setWorker(w) {
+  state.authedWorker = w;
+  try {
+    if (w) localStorage.setItem(LS.worker, JSON.stringify(w));
+    else localStorage.removeItem(LS.worker);
+  } catch (e) {}
+  updateWorkerChip();
+}
+function restoreWorker() {
+  try {
+    var raw = localStorage.getItem(LS.worker);
+    if (raw) state.authedWorker = JSON.parse(raw);
+  } catch (e) {}
+  updateWorkerChip();
+}
+function updateWorkerChip() {
+  var chip = document.getElementById('workerChip');
+  if (!chip) return;
+  var a = state.authedWorker;
+  if (a) {
+    chip.textContent = '👤 ' + workerText(a.name, a.emp_no);
+    chip.classList.remove('readonly');
+  } else {
+    chip.textContent = '🔒 조회 모드';
+    chip.classList.add('readonly');
+  }
+}
+function needAuth() {
+  if (state.authedWorker) return true;
+  openAuthModal('밸브 상태 변경(차단 등록 · 재개방 · 수정 · 삭제)에는 작업자 인증이 필요합니다.');
+  return false;
+}
+function openAuthModal(msg) {
+  var list = document.getElementById('authList');
+  var ws = (state.data.workers || []).slice().sort(function (a, b) {
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+  list.innerHTML = ws.length ? ws.map(function (w) {
+    return '<button type="button" class="auth-who" onclick="pickWorker(' + jsa(w.id) + ')">' +
+      '<span>' + esc(w.name) + (state.authedWorker && state.authedWorker.id === w.id ? ' ✓' : '') + '</span>' +
+      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></button>';
+  }).join('') : '<div class="muted-sm">설정 탭에서 작업자를 먼저 등록하면 여기에 표시됩니다.</div>';
+  document.getElementById('authMsg').textContent = msg || '이름을 선택하거나 사번·이름을 입력해 주세요.';
+  document.getElementById('authTitle').textContent = state.authedWorker ? '작업자 전환' : '작업자 인증';
+  document.getElementById('authLogout').style.display = state.authedWorker ? 'block' : 'none';
+  document.getElementById('authInput').value = '';
+  document.getElementById('authModal').classList.add('open');
+}
+function closeAuthModal() {
+  document.getElementById('authModal').classList.remove('open');
+  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
+  render();
+}
+function pickWorker(id) {
+  var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!w) return;
+  setWorker({ id: w.id, emp_no: w.emp_no || '', name: w.name });
+  toast(w.name + ' 님으로 인증했습니다.');
+  document.getElementById('authModal').classList.remove('open');
+  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
+  render();
+}
+function submitAuth() {
+  var val = (document.getElementById('authInput').value || '').trim();
+  if (!val) { toast('사번 또는 이름을 입력해 주세요.'); return; }
+  var lower = val.toLowerCase();
+  var found = (state.data.workers || []).filter(function (w) {
+    return String(w.emp_no || '').toLowerCase() === lower || String(w.name || '').toLowerCase() === lower;
+  })[0];
+  if (found) { pickWorker(found.id); return; }
+  // 미등록 이름도 현장 즉시 사용 가능 (사번 없이 이름으로 기록)
+  setWorker({ id: '', emp_no: '', name: val });
+  toast('"' + val + '" 이름으로 인증했습니다. (미등록 작업자)');
+  document.getElementById('authModal').classList.remove('open');
+  try { localStorage.setItem(LS.seen, '1'); } catch (e) {}
+  render();
+}
+function logoutWorker() {
+  setWorker(null);
+  toast('조회 전용으로 전환했습니다.');
+  document.getElementById('authModal').classList.remove('open');
+  render();
+}
+
+/* ---------------- 7. 파생 데이터 ---------------- */
+function sortedBlocks() {
+  return (state.data.blocks || []).slice().sort(function (a, b) {
+    var d = (a.sort_order || 0) - (b.sort_order || 0);
+    return d !== 0 ? d : String(a.name).localeCompare(String(b.name));
+  });
+}
+function blockById(id) {
+  return (state.data.blocks || []).filter(function (b) { return String(b.id) === String(id); })[0] || null;
+}
+function blockNameOf(id) {
+  var b = blockById(id);
+  return b ? b.name : '';
+}
+function valvesOfBlock(id) {
+  return (state.data.valves || [])
+    .filter(function (v) { return String(v.block_id) === String(id); })
+    .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
+}
+function itemsOf(shutdownId) {
+  return (state.data.items || [])
+    .filter(function (i) { return String(i.shutdown_id) === String(shutdownId); })
+    .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
+}
+function shutdownById(id) {
+  return (state.data.shutdowns || []).filter(function (s) { return String(s.id) === String(id); })[0] || null;
+}
+function statusOf(shutdownId) {
+  var items = itemsOf(shutdownId);
+  var total = items.length;
+  var opened = items.filter(function (i) { return !!i.reopened; }).length;
+  var key = (total > 0 && opened === total) ? 'all' : (opened > 0 ? 'partial' : 'closed');
+  var text = key === 'all'
+    ? ('전체 개방 완료 ' + opened + '/' + total)
+    : (key === 'partial' ? ('부분 개방 ' + opened + '/' + total) : ('차단중 ' + opened + '/' + total));
+  return { total: total, opened: opened, key: key, text: text, pct: total ? Math.round(opened / total * 100) : 0 };
+}
+function periodRange(p) {
+  var now = new Date();
+  if (p === 'today') { return [startOfDay(now).getTime(), startOfDay(now).getTime() + 86400000 - 1]; }
+  if (p === '7d') { return [now.getTime() - 7 * 86400000, now.getTime()]; }
+  if (p === '30d') { return [now.getTime() - 30 * 86400000, now.getTime()]; }
+  if (p === 'custom') {
+    var f = state.filters.from ? new Date(state.filters.from + 'T00:00:00').getTime() : null;
+    var t = state.filters.to ? new Date(state.filters.to + 'T23:59:59').getTime() : null;
+    if (f === null && t === null) return null;
+    return [f === null ? 0 : f, t === null ? Number.MAX_SAFE_INTEGER : t];
+  }
+  return null;
+}
+function filteredShutdowns() {
+  var f = state.filters;
+  var list = (state.data.shutdowns || []).slice();
+  if (f.block !== 'all') {
+    list = list.filter(function (s) { return String(s.block_name) === String(f.block) || String(s.block_id) === String(f.block); });
+  }
+  var range = periodRange(f.period);
+  if (range) {
+    list = list.filter(function (s) {
+      var t = new Date(s.shutdown_at).getTime();
+      return t >= range[0] && t <= range[1];
+    });
+  }
+  list.sort(function (a, b) {
+    var ta = new Date(a.shutdown_at).getTime() || 0;
+    var tb = new Date(b.shutdown_at).getTime() || 0;
+    return f.sort === 'asc' ? ta - tb : tb - ta;
+  });
+  return list;
+}
+function blockFilterOptions() {
+  var names = [];
+  var seen = {};
+  sortedBlocks().forEach(function (b) { if (!seen[b.name]) { seen[b.name] = 1; names.push(b.name); } });
+  (state.data.shutdowns || []).forEach(function (s) {
+    if (s.block_name && !seen[s.block_name]) { seen[s.block_name] = 1; names.push(s.block_name); }
+  });
+  return names;
+}
+
+/* ---------------- 8. 렌더 ---------------- */
+function switchTab(tab) {
+  state.tab = tab;
+  try { localStorage.setItem(LS.tab, tab); } catch (e) {}
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  var fab = document.getElementById('fab');
+  if (fab) fab.style.display = (tab === 'status') ? 'flex' : 'none';
+  render();
+}
+function render() {
+  var main = document.getElementById('appMain');
+  if (!main) return;
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.tab === state.tab);
+  });
+  var fab = document.getElementById('fab');
+  if (fab) fab.style.display = (state.tab === 'status') ? 'flex' : 'none';
+
+  if (state.tab === 'status') main.innerHTML = renderStatus();
+  else if (state.tab === 'logs') main.innerHTML = renderLogs();
+  else main.innerHTML = renderSettings();
+
+  updateWorkerChip();
+  renderBlockBanner();
+  if (state.tab === 'settings') drawQRCanvases();
+  if (state.tab === 'status') renderNavDot();
+}
+function renderNavDot() {
+  var all = state.data.shutdowns || [];
+  var pending = all.filter(function (s) { return statusOf(s.id).key !== 'all'; }).length;
+  var btn = document.querySelector('.nav-btn[data-tab="status"] span:last-child');
+  if (btn) btn.innerHTML = '차단 현황' + (pending ? '<span class="dot">' + pending + '</span>' : '');
+}
+function renderBlockBanner() {
+  var el = document.getElementById('blockBanner');
+  if (!el) return;
+  if (state.blockParam) {
+    el.style.display = 'flex';
+    el.innerHTML = '<span>📷 <b>' + esc(state.blockParam) + '</b> QR 접속 — 해당 블록만 표시 중</span>' +
+      '<button onclick="clearBlockParam()">전체 보기</button>';
+  } else {
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+}
+function clearBlockParam() {
+  state.blockParam = '';
+  state.filters.block = 'all';
+  var u = location.pathname + location.hash;
+  try { history.replaceState(null, '', u); } catch (e) {}
+  render();
+}
+
+function renderStatus() {
+  var list = filteredShutdowns();
+  var all = (state.data.shutdowns || []);
+  var active = list.filter(function (s) { return statusOf(s.id).key !== 'all'; });
+  var done = list.filter(function (s) { return statusOf(s.id).key === 'all'; });
+
+  var totalValves = 0, waiting = 0;
+  active.forEach(function (s) {
+    var st = statusOf(s.id);
+    totalValves += st.total;
+    waiting += (st.total - st.opened);
+  });
+
+  var html = '';
+  html += '<div class="stat-strip">' +
+    '<div class="stat closed"><b>' + active.length + '</b><span>차단 중 건</span></div>' +
+    '<div class="stat partial"><b>' + waiting + '</b><span>미개방 밸브</span></div>' +
+    '<div class="stat open"><b>' + done.length + '</b><span>전체 개방 완료</span></div>' +
+    '</div>';
+
+  var f = state.filters;
+  var blockOpts = blockFilterOptions();
+  html += '<div class="toolbar">' +
+    '<div class="field-inline"><label>정렬</label><select onchange="setFilter(\'sort\', this.value)">' +
+    '<option value="desc"' + (f.sort === 'desc' ? ' selected' : '') + '>최신순</option>' +
+    '<option value="asc"' + (f.sort === 'asc' ? ' selected' : '') + '>오래된순</option>' +
+    '</select></div>' +
+    '<div class="field-inline"><label>블록</label><select onchange="setFilter(\'block\', this.value)">' +
+    '<option value="all"' + (f.block === 'all' ? ' selected' : '') + '>전체 블록</option>' +
+    blockOpts.map(function (n) {
+      return '<option value="' + esc(n) + '"' + (f.block === n ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('') +
+    '</select></div>' +
+    '<div class="field-inline"><label>기간</label><select onchange="setFilter(\'period\', this.value)">' +
+    '<option value="all"' + (f.period === 'all' ? ' selected' : '') + '>전체 기간</option>' +
+    '<option value="today"' + (f.period === 'today' ? ' selected' : '') + '>오늘</option>' +
+    '<option value="7d"' + (f.period === '7d' ? ' selected' : '') + '>최근 7일</option>' +
+    '<option value="30d"' + (f.period === '30d' ? ' selected' : '') + '>최근 30일</option>' +
+    '<option value="custom"' + (f.period === 'custom' ? ' selected' : '') + '>직접 선택</option>' +
+    '</select></div>' +
+    '</div>';
+
+  if (f.period === 'custom') {
+    html += '<div class="range-row">' +
+      '<div class="field-inline"><label>시작일</label><input type="date" value="' + esc(f.from) + '" onchange="setFilter(\'from\', this.value)"></div>' +
+      '<div class="field-inline"><label>종료일</label><input type="date" value="' + esc(f.to) + '" onchange="setFilter(\'to\', this.value)"></div>' +
+      '</div>';
+  }
+
+  html += '<div class="toggle-row"><span>✅ 전체 개방 완료 건도 보기</span>' +
+    '<label class="switch"><input type="checkbox"' + (f.includeDone ? ' checked' : '') +
+    ' onchange="setFilter(\'includeDone\', this.checked)"><i></i></label></div>';
+
+  if (!active.length) {
+    html += '<div class="empty-box">' +
+      (all.length ? '선택한 조건에 차단 중인 밸브가 없습니다.<br/>모든 밸브가 개방 상태입니다. ✅' :
+        '등록된 차단 기록이 없습니다.<br/>오른쪽 아래 <b>＋ 차단 등록</b>으로 시작하세요.') +
+      '</div>';
+  } else {
+    html += '<div class="section-label">🚧 차단 중 <span class="count">' + active.length + '건 · 未개방 밸브 ' + waiting + '개</span></div>';
+    html += active.map(renderShutdownCard).join('');
+  }
+
+  if (f.includeDone && done.length) {
+    html += '<div class="section-label" style="margin-top:14px; cursor:pointer" onclick="toggleDone()">' +
+      '✅ 전체 개방 완료 <span class="count">' + done.length + '건 · ' + (state.doneOpen ? '접기 ▲' : '펼치기 ▼') + '</span></div>';
+    if (state.doneOpen) html += done.map(renderShutdownCard).join('');
+  }
+  return html;
+}
+function toggleDone() { state.doneOpen = !state.doneOpen; render(); }
+function setFilter(key, val) {
+  if (key === 'includeDone') state.filters.includeDone = !!val;
+  else state.filters[key] = val;
+  render();
+}
+function renderShutdownCard(s) {
+  var st = statusOf(s.id);
+  var items = itemsOf(s.id);
+  var cls = st.key === 'all' ? 'is-done' : (st.key === 'partial' ? 'partial' : '');
+  var html = '<div class="sh-card ' + cls + '">';
+  html += '<div class="sh-head"><div class="sh-title">' +
+    '<span class="block-badge">' + esc(s.block_name) + '</span>' +
+    '<span class="sh-date">' + fmtDateTime(s.shutdown_at) + ' 차단</span>' +
+    '</div><span class="status-badge ' + st.key + '">' + st.text + '</span></div>';
+  html += '<div class="progress"><i style="width:' + st.pct + '%"></i></div>';
+  html += '<div class="sh-reason">🛠 ' + esc(s.reason || '사유 미기재') + '</div>';
+  if (s.note) html += '<div class="sh-note">📝 ' + esc(s.note) + '</div>';
+  html += '<div class="valve-list">';
+  html += items.map(function (it) {
+    var done = !!it.reopened;
+    return '<label class="valve-row' + (done ? ' done' : '') + '">' +
+      '<input type="checkbox"' + (done ? ' checked' : '') + ' onchange="toggleReopen(' + jsa(it.id) + ')">' +
+      '<span class="valve-body">' +
+      '<span class="valve-name">' + esc(it.valve_name) + '</span>' +
+      '<span class="valve-meta">' + (done
+        ? ('재개방 ' + fmtShort(it.reopened_at) + ' · ' + esc(workerText(it.reopened_by_name, it.reopened_by_emp_no)))
+        : '차단 중 — 개방 후 체크') + '</span>' +
+      '</span>' +
+      '<span class="valve-state">' + (done ? '개방' : '차단') + '</span>' +
+      '</label>';
+  }).join('');
+  if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
+  html += '</div>';
+  html += '<div class="sh-foot">' +
+    '<span class="sh-who">등록 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) + '</span>' +
+    '<span class="sh-actions">' +
+    '<button class="mini-btn" onclick="openShutdownModal(' + jsa(s.id) + ')">수정</button>' +
+    '<button class="mini-btn danger" onclick="askDeleteShutdown(' + jsa(s.id) + ')">삭제</button>' +
+    '</span></div>';
+  html += '</div>';
+  return html;
+}
+
+function renderLogs() {
+  var logs = (state.data.logs || []).slice();
+  var html = '';
+  var counts = { all: logs.length };
+  logs.forEach(function (l) { counts[l.action] = (counts[l.action] || 0) + 1; });
+
+  if (state.logFilter !== 'all') logs = logs.filter(function (l) { return l.action === state.logFilter; });
+  if (state.logWorker !== 'all') logs = logs.filter(function (l) { return String(l.actor_name) === String(state.logWorker); });
+  logs.sort(function (a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0); });
+
+  var chip = function (key, label) {
+    return '<button class="fchip' + (state.logFilter === key ? ' on' : '') + '" onclick="setLogFilter(' + jsa(key) + ')">' +
+      label + (counts[key] ? ' ' + counts[key] : '') + '</button>';
+  };
+  html += '<div class="log-filter">' + chip('all', '전체') + chip('create', '차단 등록') +
+    chip('reopen', '재개방') + chip('unreopen', '취소') + chip('edit', '수정') + chip('delete', '삭제') + '</div>';
+
+  var workers = [];
+  var seenW = {};
+  (state.data.logs || []).forEach(function (l) {
+    if (l.actor_name && !seenW[l.actor_name]) { seenW[l.actor_name] = 1; workers.push(l.actor_name); }
+  });
+  if (workers.length) {
+    html += '<div class="toolbar" style="grid-template-columns:1fr; margin-bottom:10px">' +
+      '<div class="field-inline"><label>작업자</label><select onchange="setLogWorker(this.value)">' +
+      '<option value="all">전체 작업자</option>' +
+      workers.map(function (w) {
+        return '<option value="' + esc(w) + '"' + (state.logWorker === w ? ' selected' : '') + '>' + esc(w) + '</option>';
+      }).join('') + '</select></div></div>';
+  }
+
+  if (!logs.length) {
+    html += '<div class="empty-box">표시할 수정 내역이 없습니다.<br/>차단 등록·재개방·수정 시 자동으로 기록됩니다.</div>';
+    return html;
+  }
+  html += '<div class="section-label">🕒 수정 내역 <span class="count">' + logs.length + '건</span></div>';
+  html += logs.map(function (l) {
+    var meta = ACTION_META[l.action] || { label: l.action, icon: '•' };
+    return '<div class="log-row">' +
+      '<div class="log-icon ' + esc(l.action) + '">' + meta.icon + '</div>' +
+      '<div class="log-main">' +
+      '<div class="log-top"><span class="log-act ' + esc(l.action) + '">' + esc(meta.label) + '</span>' +
+      (l.block_name ? '<span class="log-block">' + esc(l.block_name) + '</span>' : '') + '</div>' +
+      (l.valve_name ? '<div class="log-detail"><b>' + esc(l.valve_name) + '</b></div>' : '') +
+      '<div class="log-detail">' + esc(l.detail || '') + '</div>' +
+      '<div class="log-meta">' + fmtDateTime(l.created_at) + ' · <b>' +
+      esc(workerText(l.actor_name, l.actor_emp_no)) + '</b></div>' +
+      '</div>' +
+      '<button class="icon-btn" title="이 내역 삭제" onclick="askDeleteLog(' + jsa(l.id) + ')">🗑</button>' +
+      '</div>';
+  }).join('');
+  return html;
+}
+function setLogFilter(k) { state.logFilter = k; render(); }
+function setLogWorker(v) { state.logWorker = v; render(); }
+
+/* ---------------- 9. 설정 ---------------- */
+function qrBase() {
+  return (location.origin && location.origin !== 'null' ? location.origin + location.pathname : String(location.href).split('?')[0]);
+}
+function renderSettings() {
+  var d = state.data;
+  var a = state.authedWorker;
+  var html = '';
+
+  /* 현재 작업자 */
+  html += '<div class="card"><div class="card-title">👤 현재 작업자</div>' +
+    '<div class="master-row" style="border-bottom:none; padding-top:0">' +
+    '<div class="who"><b>' + (a ? esc(a.name) : '조회 모드 (미인증)') + '</b>' +
+    (a && a.emp_no ? '<span class="emp">' + esc(a.emp_no) + '</span>' : '') + '</div>' +
+    '<div class="sh-actions">' +
+    '<button class="mini-btn" onclick="openAuthModal()">' + (a ? '전환' : '인증') + '</button>' +
+    (a ? '<button class="mini-btn danger" onclick="logoutWorker()">해제</button>' : '') +
+    '</div></div>' +
+    '<div class="muted-sm" style="margin-top:6px">인증 정보는 이 기기에 저장되어, 등록·개방·수정·삭제 시 작업자로 자동 기록됩니다.</div>' +
+    '</div>';
+
+  /* 작업자 관리 */
+  html += '<div class="card"><div class="card-title">🧑‍🚒 작업자 관리 <span class="hint">' + (d.workers || []).length + '명</span></div>';
+  html += (d.workers || []).length ? (d.workers || []).map(function (w) {
+    return '<div class="master-row"><div class="who"><b>' + esc(w.name) + '</b>' +
+      '<span class="emp">' + esc(w.emp_no || '사번 없음') + '</span></div>' +
+      '<div class="sh-actions">' +
+      '<button class="mini-btn" onclick="openWorkerModal(' + jsa(w.id) + ')">수정</button>' +
+      '<button class="mini-btn danger" onclick="askDeleteWorker(' + jsa(w.id) + ')">삭제</button>' +
+      '</div></div>';
+  }).join('') : '<div class="muted-sm">등록된 작업자가 없습니다.</div>';
+  html += '<div class="inline-add" style="margin-top:10px">' +
+    '<input id="newWorkerEmp" type="text" placeholder="사번" style="max-width:34%">' +
+    '<input id="newWorkerName" type="text" placeholder="이름">' +
+    '<button onclick="addWorkerInline()">추가</button></div></div>';
+
+  /* 블록·밸브 마스터 */
+  html += '<div class="card"><div class="card-title">🗂️ 블록 · 밸브 마스터 <span class="hint">' + sortedBlocks().length + '블록</span></div>';
+  sortedBlocks().forEach(function (b) {
+    var vs = valvesOfBlock(b.id);
+    html += '<div class="block-card"><div class="block-head"><div class="bh-left"><b>' + esc(b.name) + '</b>' +
+      '<span class="muted-sm">밸브 ' + vs.length + '개</span></div>' +
+      '<button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
+    html += '<div class="valve-chips">' + (vs.length ? vs.map(function (v) {
+      return '<span class="vchip">' + esc(v.name) +
+        '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
+    }).join('') : '<span class="muted-sm">등록된 밸브가 없습니다.</span>') + '</div>';
+    html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 103호 메인)">' +
+      '<button onclick="addValveInline(' + jsa(b.id) + ')">추가</button></div>';
+    html += '</div>';
+  });
+  html += '<div class="inline-add" style="margin-top:4px">' +
+    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 5블록)">' +
+    '<button onclick="addBlockInline()">추가</button></div></div>';
+
+  /* QR */
+  var base = qrBase();
+  html += '<div class="card"><div class="card-title">📱 QR 접속 링크 <span class="hint">블록별 바로가기</span></div>';
+  html += '<div class="muted-sm" style="margin-bottom:8px">아래 QR을 인쇄해 블록마다 붙이면, 스캔 즉시 해당 블록만 보이는 화면으로 열립니다.<br/>배포 주소(GitHub Pages 등)로 열었을 때 이 주소가 QR에 담깁니다.</div>';
+  sortedBlocks().forEach(function (b) {
+    var url = base + '?block=' + encodeURIComponent(b.name);
+    html += '<div class="qr-item"><canvas class="qr-canvas" data-qr="' + esc(url) + '"></canvas>' +
+      '<div class="qr-info"><b>' + esc(b.name) + '</b>' +
+      '<div class="qr-url">' + esc(url) + '</div>' +
+      '<button class="mini-btn" style="margin-top:6px" onclick="copyText(' + jsa(url) + ')">링크 복사</button></div></div>';
+  });
+  html += '<div class="qr-item"><div class="qr-info"><b>전체 현황</b>' +
+    '<div class="qr-url">' + esc(base) + '</div>' +
+    '<button class="mini-btn" style="margin-top:6px" onclick="copyText(' + jsa(base) + ')">링크 복사</button></div></div>';
+  html += '</div>';
+
+  /* Supabase */
+  html += '<div class="card"><div class="card-title">🔌 Supabase 실시간 DB</div>' +
+    (isLive()
+      ? '<div class="master-row" style="border-bottom:none; padding-top:0"><div class="who"><b style="color:var(--success)">연결 사용 중</b></div>' +
+        '<button class="mini-btn danger" onclick="disconnectDb()">연결 해제</button></div>' +
+        '<div class="muted-sm" style="margin-top:4px; word-break:break-all">' + esc(state.cfg.url) + '</div>'
+      : '<div class="muted-sm" style="margin-bottom:8px">지금은 <b>로컬 체험 모드</b>입니다. 이 기기(브라우저)에만 저장되며, 아래 URL과 Publishable/Anon Key를 넣으면 즉시 실시간 DB로 전환됩니다. (Supabase SQL Editor에서 <code>schema.sql</code> 실행 후)</div>') +
+    '<div class="field" style="margin-top:10px"><label>Project URL</label><input id="cfgUrl" type="text" placeholder="https://xxxx.supabase.co" value="' + esc(state.cfg.url) + '"></div>' +
+    '<div class="field"><label>Publishable / Anon Key</label><input id="cfgKey" type="text" placeholder="sb_publishable_... 또는 eyJ..." value="' + esc(state.cfg.key) + '"></div>' +
+    '<div class="row-2"><button class="btn" onclick="testDb()">연결 확인</button>' +
+    '<button class="btn primary" onclick="saveConfig()">저장 · 연결</button></div>' +
+    (state.liveError ? '<div class="muted-sm" style="color:var(--danger); margin-top:8px; word-break:break-all">오류: ' + esc(state.liveError) + '</div>' : '') +
+    '</div>';
+
+  /* 데이터 */
+  html += '<div class="card"><div class="card-title">🗃️ 데이터</div>' +
+    '<div class="master-row"><span class="muted-sm">차단 건</span><b>' + (d.shutdowns || []).length + '건</b></div>' +
+    '<div class="master-row"><span class="muted-sm">밸브 항목</span><b>' + (d.items || []).length + '개</b></div>' +
+    '<div class="master-row"><span class="muted-sm">수정 내역</span><b>' + (d.logs || []).length + '건</b></div>' +
+    (isLive() ? '' : '<button class="btn-full ghost" onclick="resetDemoData()">체험 데이터 초기화</button>') +
+    '<div class="muted-sm" style="margin-top:8px">QR 주소: ' + esc(qrBase()) + '</div>' +
+    '</div>';
+
+  html += '<div class="muted-sm" style="text-align:center; padding:6px 0 18px">소화전 블록 밸브 개폐 관리 · 단일 HTML 앱<br/>v1.0 초안</div>';
+  return html;
+}
+
+function drawQRCanvases() {
+  var list = document.querySelectorAll('canvas.qr-canvas');
+  for (var i = 0; i < list.length; i++) {
+    (function (cv) {
+      var text = cv.getAttribute('data-qr') || '';
+      try { paintQR(cv, text); } catch (e) {
+        var p = cv.parentNode;
+        if (p) p.innerHTML = '<div class="muted-sm" style="padding:6px 0">QR 생성 불가 (주소가 너무 김)<br/>링크를 복사해 사용하세요.</div>';
+      }
+    })(list[i]);
+  }
+}
+function paintQR(cv, text) {
+  var m = QR.build(text);
+  var quiet = 4;
+  var scale = Math.max(2, Math.floor(240 / (m.size + quiet * 2)));
+  var px = (m.size + quiet * 2) * scale;
+  cv.width = px; cv.height = px;
+  var ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = '#111827';
+  for (var r = 0; r < m.size; r++) {
+    for (var c = 0; c < m.size; c++) {
+      if (m.modules[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+    }
+  }
+}
+async function copyText(t) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(t);
+      toast('링크를 복사했습니다.');
+      return;
+    }
+  } catch (e) {}
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('링크를 복사했습니다.');
+  } catch (e) { toast('복사할 수 없습니다. 링크를 길게 눌러 복사해 주세요.'); }
+}
+async function resetDemoData() {
+  var ok = await askConfirm({
+    title: '체험 데이터 초기화',
+    message: '이 기기에 저장된 체험 데이터(차단 건·이력·마스터)를 처음 상태로 되돌립니다.<br/>작성한 기록은 사라집니다.',
+    okLabel: '초기화'
+  });
+  if (!ok) return;
+  try { localStorage.removeItem(LS.data); } catch (e) {}
+  state.data = readLocal();
+  toast('체험 데이터를 초기화했습니다.');
+  render();
+}
+
+/* ---------------- 10. 차단 등록/수정 ---------------- */
+function openShutdownModal(id) {
+  if (!needAuth()) return;
+  var editing = id ? shutdownById(id) : null;
+  document.getElementById('shEditId').value = editing ? editing.id : '';
+  document.getElementById('shTitle').textContent = editing ? '차단 정보 수정' : '차단 등록';
+  document.getElementById('shDate').value = toLocalInputValue(editing ? editing.shutdown_at : null);
+
+  fillBlockSelect(editing ? editing.block_name : '');
+  document.getElementById('shBlockCustom').value = '';
+  document.getElementById('shBlockCustom').style.display = 'none';
+
+  state.pendingValves = editing ? itemsOf(editing.id).map(function (i) { return i.valve_name; }) : [];
+
+  var quick = document.getElementById('shReasonQuick');
+  quick.innerHTML = QUICK_REASONS.map(function (r) {
+    return '<button type="button" class="pchip reason" onclick="setReason(' + jsa(r) + ')">' + esc(r) + '</button>';
+  }).join('');
+  document.getElementById('shReason').value = editing ? (editing.reason || '') : '';
+  document.getElementById('shNote').value = editing ? (editing.note || '') : '';
+  document.getElementById('shValveInput').value = '';
+  document.getElementById('shDelBtn').style.display = editing ? 'block' : 'none';
+  renderValvePicker();
+  document.getElementById('shModal').classList.add('open');
+}
+function fillBlockSelect(currentName) {
+  var sel = document.getElementById('shBlock');
+  var blocks = sortedBlocks();
+  var opts = blocks.map(function (b) {
+    return '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>';
+  });
+  var known = blocks.some(function (b) { return b.name === currentName; });
+  if (currentName && !known) {
+    opts.push('<option value="__keep__">' + esc(currentName) + ' (기존 기록)</option>');
+  }
+  opts.push('<option value="__custom__">＋ 블록 직접 입력</option>');
+  sel.innerHTML = opts.join('');
+  if (currentName && !known) sel.value = '__keep__';
+  else if (currentName) {
+    var found = blocks.filter(function (b) { return b.name === currentName; })[0];
+    sel.value = found ? found.id : '';
+  } else if (blocks.length) {
+    sel.value = blocks[0].id;
+  } else {
+    sel.value = '__custom__';
+  }
+  onBlockChange(true);
+}
+function onBlockChange(keep) {
+  var sel = document.getElementById('shBlock').value;
+  document.getElementById('shBlockCustom').style.display = (sel === '__custom__') ? 'block' : 'none';
+  if (!keep) renderValvePicker();
+  else renderValvePicker();
+}
+function currentBlockSel() {
+  var sel = document.getElementById('shBlock').value;
+  if (sel === '__custom__') {
+    return { blockId: '', blockName: (document.getElementById('shBlockCustom').value || '').trim() };
+  }
+  if (sel === '__keep__') {
+    var sh = shutdownById(document.getElementById('shEditId').value);
+    return { blockId: sh ? (sh.block_id || '') : '', blockName: sh ? sh.block_name : '', keep: true };
+  }
+  return { blockId: sel, blockName: blockNameOf(sel) };
+}
+function renderValvePicker() {
+  var sel = document.getElementById('shBlock').value;
+  var master = (sel === '__custom__' || sel === '__keep__') ? [] : valvesOfBlock(sel);
+  var el = document.getElementById('shValveMaster');
+  el.innerHTML = master.length ? master.map(function (v) {
+    var on = state.pendingValves.indexOf(v.name) >= 0;
+    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" onclick="toggleValveChip(' + jsa(v.name) + ')">' +
+      (on ? '✓ ' : '') + esc(v.name) + '</button>';
+  }).join('') : '<span class="muted-sm">' +
+    (sel === '__custom__' ? '직접 입력으로 밸브를 추가하세요.' : '이 블록에 등록된 밸브가 없습니다. 직접 입력해 추가하세요.') + '</span>';
+  var chips = document.getElementById('shValveChips');
+  chips.innerHTML = state.pendingValves.length ? state.pendingValves.map(function (n, i) {
+    return '<span class="selchip">' + esc(n) + '<button type="button" onclick="removeValveChip(' + i + ')">✕</button></span>';
+  }).join('') : '';
+}
+function toggleValveChip(name) {
+  var i = state.pendingValves.indexOf(name);
+  if (i >= 0) state.pendingValves.splice(i, 1);
+  else state.pendingValves.push(name);
+  renderValvePicker();
+}
+function removeValveChip(i) {
+  state.pendingValves.splice(i, 1);
+  renderValvePicker();
+}
+function addValveFromInput() {
+  var input = document.getElementById('shValveInput');
+  var raw = (input.value || '').trim();
+  if (!raw) return;
+  raw.split(/[,\n、]/).forEach(function (part) {
+    var n = part.trim();
+    if (n && state.pendingValves.indexOf(n) < 0) state.pendingValves.push(n);
+  });
+  input.value = '';
+  renderValvePicker();
+}
+function setReason(r) {
+  document.getElementById('shReason').value = r;
+  var chips = document.querySelectorAll('#shReasonQuick .pchip');
+  chips.forEach(function (c) { c.classList.toggle('on', c.textContent === r); });
+}
+function closeShutdownModal() {
+  document.getElementById('shModal').classList.remove('open');
+}
+async function saveShutdown() {
+  if (!needAuth()) return;
+  var a = actor();
+  var editId = document.getElementById('shEditId').value;
+  var dt = document.getElementById('shDate').value;
+  if (!dt) { toast('차단 일시를 선택해 주세요.'); return; }
+  var shutdownAt = new Date(dt).toISOString();
+  var bsel = currentBlockSel();
+  if (!bsel.blockName) { toast('블록을 선택하거나 직접 입력해 주세요.'); return; }
+  var valves = state.pendingValves.slice();
+  if (!valves.length) { toast('차단할 밸브를 1개 이상 선택해 주세요.'); return; }
+  var reason = (document.getElementById('shReason').value || '').trim() || '사유 미기재';
+  var note = (document.getElementById('shNote').value || '').trim();
+  var blockId = bsel.blockId || '';
+  var blockName = bsel.blockName;
+  var now = nowIso();
+
+  try {
+    if (isLive()) {
+      if (editId) {
+        var sh = shutdownById(editId);
+        if (!sh) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
+        var before = { block_name: sh.block_name, reason: sh.reason, shutdown_at: sh.shutdown_at };
+        var existing = itemsOf(editId);
+        var beforeNames = existing.map(function (i) { return i.valve_name; });
+        var added = valves.filter(function (n) { return beforeNames.indexOf(n) < 0; });
+        var removed = existing.filter(function (i) { return valves.indexOf(i.valve_name) < 0; });
+        await sbPatch('valve_shutdowns', editId, {
+          block_id: blockId || null, block_name: blockName, reason: reason,
+          shutdown_at: shutdownAt, note: note, updated_at: now
+        });
+        for (var i = 0; i < removed.length; i++) await sbDelete('valve_shutdown_items', removed[i].id);
+        for (var j = 0; j < added.length; j++) {
+          await sbInsert('valve_shutdown_items', [{
+            shutdown_id: editId, valve_name: added[j], sort_order: beforeNames.length + j
+          }]);
+        }
+        var diff = diffText(before, { block_name: blockName, reason: reason, shutdown_at: shutdownAt },
+          added, removed.map(function (r) { return r.valve_name; }));
+        if (diff) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff });
+      } else {
+        var res = await sbInsert('valve_shutdowns', [{
+          block_id: blockId || null, block_name: blockName, reason: reason,
+          shutdown_at: shutdownAt, note: note,
+          created_by_emp_no: a.emp_no || '', created_by_name: a.name || ''
+        }]);
+        var newId = (res && res[0] && res[0].id) || null;
+        if (!newId) throw new Error('차단 건 생성 결과를 받지 못했습니다.');
+        await sbInsert('valve_shutdown_items', valves.map(function (n, idx) {
+          return { shutdown_id: newId, valve_name: n, sort_order: idx };
+        }));
+        await addLog({
+          action: 'create', shutdown_id: newId, block_name: blockName,
+          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ')
+        });
+      }
+      closeShutdownModal();
+      await loadData();
+      toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
+    } else {
+      if (editId) {
+        var sh2 = shutdownById(editId);
+        if (!sh2) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
+        var before2 = { block_name: sh2.block_name, reason: sh2.reason, shutdown_at: sh2.shutdown_at };
+        var exist2 = itemsOf(editId);
+        var beforeNames2 = exist2.map(function (i) { return i.valve_name; });
+        var added2 = valves.filter(function (n) { return beforeNames2.indexOf(n) < 0; });
+        var removed2 = exist2.filter(function (i) { return valves.indexOf(i.valve_name) < 0; });
+        sh2.block_id = blockId;
+        sh2.block_name = blockName;
+        sh2.reason = reason;
+        sh2.shutdown_at = shutdownAt;
+        sh2.note = note;
+        sh2.updated_at = now;
+        removed2.forEach(function (r) {
+          state.data.items = state.data.items.filter(function (x) { return String(x.id) !== String(r.id); });
+        });
+        added2.forEach(function (n, idx) {
+          state.data.items.push({
+            id: uid(), shutdown_id: editId, valve_name: n, reopened: false, reopened_at: null,
+            reopened_by_emp_no: '', reopened_by_name: '', sort_order: beforeNames2.length + idx
+          });
+        });
+        var diff2 = diffText(before2, { block_name: blockName, reason: reason, shutdown_at: shutdownAt },
+          added2, removed2.map(function (r) { return r.valve_name; }));
+        if (diff2) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff2 });
+      } else {
+        var id = uid();
+        state.data.shutdowns.unshift({
+          id: id, block_id: blockId, block_name: blockName, reason: reason,
+          shutdown_at: shutdownAt, note: note,
+          created_by_emp_no: a.emp_no || '', created_by_name: a.name || '',
+          created_at: now, updated_at: now
+        });
+        valves.forEach(function (n, idx) {
+          state.data.items.push({
+            id: uid(), shutdown_id: id, valve_name: n, reopened: false, reopened_at: null,
+            reopened_by_emp_no: '', reopened_by_name: '', sort_order: idx
+          });
+        });
+        await addLog({
+          action: 'create', shutdown_id: id, block_name: blockName,
+          detail: '밸브 ' + valves.length + '개 차단 등록: ' + valves.join(', ')
+        });
+      }
+      closeShutdownModal();
+      saveLocal();
+      render();
+      toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
+    }
+  } catch (e) {
+    toast('저장 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+function diffText(before, after, addedNames, removedNames) {
+  var parts = [];
+  if (fmtDateTime(before.shutdown_at) !== fmtDateTime(after.shutdown_at)) {
+    parts.push('차단 일시 ' + fmtDateTime(before.shutdown_at) + ' → ' + fmtDateTime(after.shutdown_at));
+  }
+  if (before.block_name !== after.block_name) parts.push('블록 ' + before.block_name + ' → ' + after.block_name);
+  if ((before.reason || '') !== (after.reason || '')) {
+    parts.push('사유 "' + (before.reason || '-') + '" → "' + (after.reason || '-') + '"');
+  }
+  if (addedNames && addedNames.length) parts.push('밸브 추가: ' + addedNames.join(', '));
+  if (removedNames && removedNames.length) parts.push('밸브 삭제: ' + removedNames.join(', '));
+  return parts.join(' · ');
+}
+
+/* ---------------- 11. 개방 / 삭제 / 로그 ---------------- */
+async function toggleReopen(itemId) {
+  if (!needAuth()) { render(); return; }
+  var a = actor();
+  var it = (state.data.items || []).filter(function (x) { return String(x.id) === String(itemId); })[0];
+  if (!it) return;
+  var sh = shutdownById(it.shutdown_id);
+  var open = !it.reopened;
+  var now = nowIso();
+  try {
+    if (isLive()) {
+      await sbPatch('valve_shutdown_items', itemId, open
+        ? { reopened: true, reopened_at: now, reopened_by_emp_no: a.emp_no || '', reopened_by_name: a.name || '' }
+        : { reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '' });
+      await addLog({
+        action: open ? 'reopen' : 'unreopen',
+        shutdown_id: it.shutdown_id,
+        block_name: sh ? sh.block_name : '',
+        valve_name: it.valve_name,
+        detail: open ? '재개방 완료' : '재개방 취소 · 차단 상태로 복구'
+      });
+      await loadData();
+    } else {
+      it.reopened = open;
+      it.reopened_at = open ? now : null;
+      it.reopened_by_emp_no = open ? (a.emp_no || '') : '';
+      it.reopened_by_name = open ? (a.name || '') : '';
+      await addLog({
+        action: open ? 'reopen' : 'unreopen',
+        shutdown_id: it.shutdown_id,
+        block_name: sh ? sh.block_name : '',
+        valve_name: it.valve_name,
+        detail: open ? '재개방 완료' : '재개방 취소 · 차단 상태로 복구'
+      });
+      saveLocal();
+      render();
+    }
+    toast(open ? (it.valve_name + ' 재개방 완료') : (it.valve_name + ' 차단 상태로 복구'));
+  } catch (e) {
+    toast('처리 실패: ' + (e && e.message ? e.message : e));
+    render();
+  }
+}
+async function addLog(entry) {
+  var a = actor();
+  var row = {
+    shutdown_id: entry.shutdown_id || null,
+    action: entry.action || 'create',
+    block_name: entry.block_name || '',
+    valve_name: entry.valve_name || '',
+    detail: entry.detail || '',
+    actor_emp_no: a.emp_no || '',
+    actor_name: a.name || '',
+    created_at: nowIso()
+  };
+  if (isLive()) {
+    await sbInsert('valve_logs', [row]);
+  } else {
+    row.id = uid();
+    state.data.logs.unshift(row);
+  }
+  return row;
+}
+function askDeleteShutdown(id) {
+  if (!needAuth()) return;
+  var sh = shutdownById(id);
+  if (!sh) return;
+  var st = statusOf(id);
+  askConfirm({
+    title: '차단 건 삭제',
+    message: '<b>' + esc(sh.block_name) + '</b> · ' + fmtDateTime(sh.shutdown_at) + '<br/>' +
+      esc(sh.reason || '사유 미기재') + ' (밸브 ' + st.total + '개)<br/><br/>' +
+      '이 차단 건과 밸브 항목이 삭제됩니다. 수정 내역(로그)은 남습니다.',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteShutdown(id, sh); });
+}
+function askDeleteShutdownFromModal() {
+  var id = document.getElementById('shEditId').value;
+  if (!id) return;
+  var sh = shutdownById(id);
+  if (!sh) return;
+  closeShutdownModal();
+  askConfirm({
+    title: '차단 건 삭제',
+    message: '<b>' + esc(sh.block_name) + '</b> · ' + fmtDateTime(sh.shutdown_at) + '<br/><br/>' +
+      '이 차단 건과 밸브 항목이 삭제됩니다. 수정 내역(로그)은 남습니다.',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteShutdown(id, sh); });
+}
+async function deleteShutdown(id, sh) {
+  var a = actor();
+  var st = statusOf(id);
+  try {
+    if (isLive()) {
+      await sbDelete('valve_shutdowns', id);
+      await sbInsert('valve_logs', [{
+        shutdown_id: null, action: 'delete', block_name: sh.block_name, valve_name: '',
+        detail: '차단 건 삭제 · ' + fmtDateTime(sh.shutdown_at) + ' · ' + (sh.reason || '사유 미기재') + ' (밸브 ' + st.total + '개)',
+        actor_emp_no: a.emp_no || '', actor_name: a.name || '', created_at: nowIso()
+      }]);
+      await loadData();
+    } else {
+      state.data.shutdowns = state.data.shutdowns.filter(function (s) { return String(s.id) !== String(id); });
+      state.data.items = state.data.items.filter(function (i) { return String(i.shutdown_id) !== String(id); });
+      await addLog({
+        action: 'delete', shutdown_id: null, block_name: sh.block_name,
+        detail: '차단 건 삭제 · ' + fmtDateTime(sh.shutdown_at) + ' · ' + (sh.reason || '사유 미기재') + ' (밸브 ' + st.total + '개)'
+      });
+      saveLocal();
+      render();
+    }
+    toast('차단 건을 삭제했습니다.');
+  } catch (e) {
+    toast('삭제 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+function askDeleteLog(id) {
+  if (!needAuth()) return;
+  var log = (state.data.logs || []).filter(function (l) { return String(l.id) === String(id); })[0];
+  if (!log) return;
+  var meta = ACTION_META[log.action] || { label: log.action };
+  askConfirm({
+    title: '수정 내역 삭제',
+    message: '<b>' + esc(meta.label) + '</b> · ' + esc(log.block_name || '') +
+      (log.valve_name ? ' · ' + esc(log.valve_name) : '') + '<br/>' +
+      fmtDateTime(log.created_at) + ' · ' + esc(workerText(log.actor_name, log.actor_emp_no)) + '<br/><br/>' +
+      '이 내역을 삭제할까요? (기록만 지우며 밸브 상태는 바뀌지 않습니다)',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteLog(id); });
+}
+async function deleteLog(id) {
+  try {
+    if (isLive()) {
+      await sbDelete('valve_logs', id);
+      await loadData();
+    } else {
+      state.data.logs = state.data.logs.filter(function (l) { return String(l.id) !== String(id); });
+      saveLocal();
+      render();
+    }
+    toast('수정 내역을 삭제했습니다.');
+  } catch (e) {
+    toast('삭제 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+
+/* ---------------- 12. 마스터 관리 ---------------- */
+function openWorkerModal(id) {
+  if (!needAuth()) return;
+  var w = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
+  document.getElementById('workerEditId').value = w ? w.id : '';
+  document.getElementById('workerModalTitle').textContent = w ? '작업자 수정' : '작업자 등록';
+  document.getElementById('workerEmpNo').value = w ? (w.emp_no || '') : '';
+  document.getElementById('workerName').value = w ? (w.name || '') : '';
+  document.getElementById('workerModal').classList.add('open');
+}
+function closeWorkerModal() { document.getElementById('workerModal').classList.remove('open'); }
+async function saveWorker() {
+  if (!needAuth()) return;
+  var id = document.getElementById('workerEditId').value;
+  var emp = (document.getElementById('workerEmpNo').value || '').trim();
+  var name = (document.getElementById('workerName').value || '').trim();
+  if (!name) { toast('이름을 입력해 주세요.'); return; }
+  var dup = (state.data.workers || []).filter(function (w) {
+    if (id && String(w.id) === String(id)) return false;
+    return String(w.name).toLowerCase() === name.toLowerCase() ||
+      (emp && String(w.emp_no || '').toLowerCase() === emp.toLowerCase());
+  })[0];
+  if (dup) { toast('같은 이름 또는 사번의 작업자가 이미 있습니다.'); return; }
+  try {
+    if (isLive()) {
+      if (id) await sbPatch('valve_workers', id, { emp_no: emp, name: name });
+      else await sbInsert('valve_workers', [{ emp_no: emp, name: name, active: true }]);
+      await loadData();
+    } else {
+      if (id) {
+        var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
+        if (w) { w.emp_no = emp; w.name = name; }
+      } else {
+        state.data.workers.push({ id: uid(), emp_no: emp, name: name, active: true });
+      }
+      saveLocal();
+      render();
+    }
+    closeWorkerModal();
+    toast('작업자 정보를 저장했습니다.');
+  } catch (e) { toast('저장 실패: ' + (e && e.message ? e.message : e)); }
+}
+function addWorkerInline() {
+  if (!needAuth()) return;
+  document.getElementById('workerEditId').value = '';
+  document.getElementById('workerEmpNo').value = (document.getElementById('newWorkerEmp').value || '').trim();
+  document.getElementById('workerName').value = (document.getElementById('newWorkerName').value || '').trim();
+  if (!document.getElementById('workerName').value) { toast('이름을 입력해 주세요.'); return; }
+  document.getElementById('workerModalTitle').textContent = '작업자 등록';
+  saveWorker();
+}
+function askDeleteWorker(id) {
+  if (!needAuth()) return;
+  var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!w) return;
+  askConfirm({
+    title: '작업자 삭제',
+    message: '<b>' + esc(w.name) + '</b>' + (w.emp_no ? ' (' + esc(w.emp_no) + ')' : '') +
+      '<br/><br/>작업자 목록에서 삭제합니다. 이미 기록된 이력은 그대로 남습니다.',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteWorker(id); });
+}
+async function deleteWorker(id) {
+  try {
+    if (isLive()) { await sbDelete('valve_workers', id); await loadData(); }
+    else {
+      state.data.workers = state.data.workers.filter(function (w) { return String(w.id) !== String(id); });
+      saveLocal(); render();
+    }
+    toast('작업자를 삭제했습니다.');
+  } catch (e) { toast('삭제 실패: ' + (e && e.message ? e.message : e)); }
+}
+async function addBlockInline() {
+  if (!needAuth()) return;
+  var name = (document.getElementById('newBlockName').value || '').trim();
+  if (!name) { toast('블록명을 입력해 주세요.'); return; }
+  var dup = (state.data.blocks || []).filter(function (b) { return String(b.name).toLowerCase() === name.toLowerCase(); })[0];
+  if (dup) { toast('같은 이름의 블록이 이미 있습니다.'); return; }
+  var order = sortedBlocks().length + 1;
+  try {
+    if (isLive()) { await sbInsert('valve_blocks', [{ name: name, sort_order: order }]); await loadData(); }
+    else {
+      state.data.blocks.push({ id: uid(), name: name, sort_order: order });
+      saveLocal(); render();
+    }
+    toast('블록을 추가했습니다.');
+  } catch (e) { toast('추가 실패: ' + (e && e.message ? e.message : e)); }
+}
+function askDeleteBlock(id) {
+  if (!needAuth()) return;
+  var b = blockById(id);
+  if (!b) return;
+  var vs = valvesOfBlock(id);
+  var used = (state.data.shutdowns || []).filter(function (s) { return String(s.block_id) === String(id); }).length;
+  askConfirm({
+    title: '블록 삭제',
+    message: '<b>' + esc(b.name) + '</b> (밸브 ' + vs.length + '개)<br/><br/>' +
+      '블록과 그 블록의 밸브 마스터가 삭제됩니다.' +
+      (used ? '<br/>이 블록의 차단 기록 ' + used + '건은 이름이 유지된 채 남습니다.' : ''),
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteBlock(id); });
+}
+async function deleteBlock(id) {
+  try {
+    if (isLive()) { await sbDelete('valve_blocks', id); await loadData(); }
+    else {
+      state.data.blocks = state.data.blocks.filter(function (b) { return String(b.id) !== String(id); });
+      state.data.valves = state.data.valves.filter(function (v) { return String(v.block_id) !== String(id); });
+      state.data.shutdowns.forEach(function (s) {
+        if (String(s.block_id) === String(id)) s.block_id = '';
+      });
+      saveLocal(); render();
+    }
+    toast('블록을 삭제했습니다.');
+  } catch (e) { toast('삭제 실패: ' + (e && e.message ? e.message : e)); }
+}
+async function addValveInline(blockId) {
+  if (!needAuth()) return;
+  var input = document.getElementById('newValve_' + blockId);
+  var name = input ? (input.value || '').trim() : '';
+  if (!name) { toast('밸브명을 입력해 주세요.'); return; }
+  var dup = valvesOfBlock(blockId).filter(function (v) { return String(v.name).toLowerCase() === name.toLowerCase(); })[0];
+  if (dup) { toast('같은 이름의 밸브가 이미 있습니다.'); return; }
+  var order = valvesOfBlock(blockId).length + 1;
+  try {
+    if (isLive()) { await sbInsert('valve_valves', [{ block_id: blockId, name: name, sort_order: order }]); await loadData(); }
+    else {
+      state.data.valves.push({ id: uid(), block_id: blockId, name: name, sort_order: order });
+      saveLocal(); render();
+    }
+    toast('밸브를 추가했습니다.');
+  } catch (e) { toast('추가 실패: ' + (e && e.message ? e.message : e)); }
+}
+function askDeleteValve(id) {
+  if (!needAuth()) return;
+  var v = (state.data.valves || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!v) return;
+  askConfirm({
+    title: '밸브 삭제',
+    message: '<b>' + esc(v.name) + '</b><br/><br/>블록의 밸브 마스터 목록에서 삭제합니다. 이미 등록된 차단 건의 밸브는 그대로 남습니다.',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteValve(id); });
+}
+async function deleteValve(id) {
+  try {
+    if (isLive()) { await sbDelete('valve_valves', id); await loadData(); }
+    else {
+      state.data.valves = state.data.valves.filter(function (v) { return String(v.id) !== String(id); });
+      saveLocal(); render();
+    }
+    toast('밸브를 삭제했습니다.');
+  } catch (e) { toast('삭제 실패: ' + (e && e.message ? e.message : e)); }
+}
+
+/* ---------------- 13. Supabase 연결 설정 ---------------- */
+function readCfgInputs() {
+  return {
+    url: (document.getElementById('cfgUrl').value || '').trim(),
+    key: (document.getElementById('cfgKey').value || '').trim()
+  };
+}
+function persistCfg(cfg) {
+  state.cfg = cfg;
+  try { localStorage.setItem(LS.cfg, JSON.stringify(cfg)); } catch (e) {}
+}
+async function saveConfig() {
+  var cfg = readCfgInputs();
+  if (!cfg.url || !cfg.key) { toast('Project URL과 Key를 모두 입력해 주세요.'); return; }
+  if (!/^https?:\/\//i.test(cfg.url)) { toast('Project URL은 https:// 로 시작해야 합니다.'); return; }
+  persistCfg(cfg);
+  toast('연결을 저장했습니다. 데이터를 불러옵니다.');
+  await loadData();
+  if (!state.liveError) toast('실시간 DB에 연결되었습니다.');
+}
+async function testDb() {
+  var cfg = readCfgInputs();
+  if (!cfg.url || !cfg.key) { toast('URL과 Key를 입력해 주세요.'); return; }
+  var prev = state.cfg;
+  persistCfg(cfg);
+  try {
+    var rows = await sbFetch('/rest/v1/valve_workers?select=id&limit=1');
+    toast('연결 성공 · valve_workers 응답 ' + (rows ? rows.length : 0) + '건');
+  } catch (e) {
+    persistCfg(prev);
+    toast('연결 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+async function disconnectDb() {
+  var ok = await askConfirm({
+    title: 'DB 연결 해제',
+    message: '실시간 DB 연결을 끊고 <b>로컬 체험 모드</b>로 돌아갑니다.<br/>서버 데이터는 그대로 남습니다.',
+    okLabel: '해제'
+  });
+  if (!ok) return;
+  persistCfg({ url: '', key: '' });
+  toast('로컬 체험 모드로 전환했습니다.');
+  await loadData();
+}
+
+/* ---------------- 14. QR (외부 라이브러리 없는 자체 생성기) ----------------
+   · 바이트 모드 / 오류정정 레벨 M / 버전 1~10 / 마스크 0
+   · 한글·URL 등 UTF-8 문자열을 그대로 담는다.
+   --------------------------------------------------------------- */
+var QR = (function () {
+  var VER = {
+    1:  { ec: 10, blocks: [[1, 16]] },
+    2:  { ec: 16, blocks: [[1, 28]] },
+    3:  { ec: 26, blocks: [[1, 44]] },
+    4:  { ec: 18, blocks: [[2, 32]] },
+    5:  { ec: 24, blocks: [[2, 43]] },
+    6:  { ec: 16, blocks: [[4, 27]] },
+    7:  { ec: 18, blocks: [[4, 31]] },
+    8:  { ec: 22, blocks: [[2, 38], [2, 39]] },
+    9:  { ec: 22, blocks: [[3, 36], [2, 37]] },
+    10: { ec: 26, blocks: [[4, 43], [1, 44]] }
+  };
+  var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+  var VBITS = { 7: 0x07C94, 8: 0x085BC, 9: 0x09A99, 10: 0x0A4D3 };
+
+  var EXP = new Array(512), LOG = new Array(256);
+  (function () {
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+      EXP[i] = x; LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11D;
+    }
+    for (var j = 255; j < 512; j++) EXP[j] = EXP[j - 255];
+  })();
+  function gmul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+  function genPoly(n) {
+    var g = [1];
+    for (var i = 0; i < n; i++) {
+      var a = EXP[i];
+      var ng = new Array(g.length + 1);
+      for (var k = 0; k < ng.length; k++) {
+        var fromX = (k < g.length) ? g[k] : 0;
+        var fromA = (k - 1 >= 0) ? gmul(g[k - 1], a) : 0;
+        ng[k] = fromX ^ fromA;
+      }
+      g = ng;
+    }
+    return g;
+  }
+  function ecBytes(data, n) {
+    var g = genPoly(n);
+    var res = new Array(data.length + n);
+    var i, j;
+    for (i = 0; i < res.length; i++) res[i] = (i < data.length) ? data[i] : 0;
+    for (i = 0; i < data.length; i++) {
+      var coef = res[i];
+      if (!coef) continue;
+      for (j = 0; j < g.length; j++) res[i + j] ^= gmul(g[j], coef);
+    }
+    return res.slice(data.length);
+  }
+  function utf8(str) {
+    if (typeof TextEncoder !== 'undefined') return Array.prototype.slice.call(new TextEncoder().encode(str));
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+  function encode(text) {
+    var data = utf8(text);
+    var version = 0, info = null, v;
+    for (v = 1; v <= 10; v++) {
+      var total0 = 0;
+      VER[v].blocks.forEach(function (b) { total0 += b[0] * b[1]; });
+      var ccBits0 = (v < 10) ? 8 : 16;
+      if (4 + ccBits0 + data.length * 8 <= total0 * 8) { version = v; info = VER[v]; break; }
+    }
+    if (!version) throw new Error('too long');
+    var ccBits = (version < 10) ? 8 : 16;
+    var totalData = 0;
+    info.blocks.forEach(function (b) { totalData += b[0] * b[1]; });
+
+    var bits = [];
+    function push(val, len) { for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); }
+    push(4, 4);                    // 바이트 모드
+    push(data.length, ccBits);     // 문자 수
+    for (var i = 0; i < data.length; i++) push(data[i], 8);
+    push(0, Math.min(4, totalData * 8 - bits.length));   // 종료자
+    while (bits.length % 8) bits.push(0);
+    var cw = [];
+    for (var p = 0; p < bits.length; p += 8) {
+      var byteVal = 0;
+      for (var q = 0; q < 8; q++) byteVal = (byteVal << 1) | bits[p + q];
+      cw.push(byteVal);
+    }
+    var padBytes = [0xEC, 0x11], pi = 0;
+    while (cw.length < totalData) cw.push(padBytes[pi++ % 2]);
+
+    var dataBlocks = [], ecBlocks = [], off = 0;
+    info.blocks.forEach(function (grp) {
+      for (var k = 0; k < grp[0]; k++) {
+        var blk = cw.slice(off, off + grp[1]);
+        off += grp[1];
+        dataBlocks.push(blk);
+        ecBlocks.push(ecBytes(blk, info.ec));
+      }
+    });
+    var maxD = 0;
+    dataBlocks.forEach(function (b) { if (b.length > maxD) maxD = b.length; });
+    var finalBits = [];
+    function pushByte(v2) { for (var z = 7; z >= 0; z--) finalBits.push((v2 >> z) & 1); }
+    for (var c1 = 0; c1 < maxD; c1++) {
+      for (var b1 = 0; b1 < dataBlocks.length; b1++) {
+        if (c1 < dataBlocks[b1].length) pushByte(dataBlocks[b1][c1]);
+      }
+    }
+    for (var e1 = 0; e1 < info.ec; e1++) {
+      for (var b2 = 0; b2 < ecBlocks.length; b2++) pushByte(ecBlocks[b2][e1]);
+    }
+    return { version: version, bits: finalBits };
+  }
+  function build(text) {
+    var enc = encode(text);
+    var version = enc.version, bits = enc.bits;
+    var size = 17 + 4 * version;
+    var mod = [], r, c;
+    for (r = 0; r < size; r++) { mod.push(new Array(size).fill(-1)); }
+
+    function placeFinder(r0, c0) {
+      for (var dr = -1; dr <= 7; dr++) {
+        for (var dc = -1; dc <= 7; dc++) {
+          var rr = r0 + dr, cc = c0 + dc;
+          if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+          var v;
+          if (dr < 0 || dr > 6 || dc < 0 || dc > 6) v = 0;
+          else v = (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)) ? 1 : 0;
+          mod[rr][cc] = v;
+        }
+      }
+    }
+    placeFinder(0, 0); placeFinder(0, size - 7); placeFinder(size - 7, 0);
+
+    for (var i = 0; i < size; i++) {
+      if (mod[6][i] === -1) mod[6][i] = (i % 2 === 0) ? 1 : 0;
+      if (mod[i][6] === -1) mod[i][6] = (i % 2 === 0) ? 1 : 0;
+    }
+    var centers = ALIGN[version] || [];
+    centers.forEach(function (ar) {
+      centers.forEach(function (ac) {
+        if ((ar <= 8 && ac <= 8) || (ar <= 8 && ac >= size - 9) || (ar >= size - 9 && ac <= 8)) return;
+        for (var dr = -2; dr <= 2; dr++) {
+          for (var dc = -2; dc <= 2; dc++) {
+            var dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+            mod[ar + dr][ac + dc] = dark ? 1 : 0;
+          }
+        }
+      });
+    });
+
+    // 형식 정보 영역 예약
+    var fmtPos = [];
+    for (var a = 0; a < 6; a++) fmtPos.push([a, 8]);
+    fmtPos.push([7, 8]); fmtPos.push([8, 8]);
+    for (var b = 8; b < 15; b++) fmtPos.push([size - 15 + b, 8]);
+    for (var d = 0; d < 8; d++) fmtPos.push([8, size - 1 - d]);
+    fmtPos.push([8, 7]);
+    for (var f = 9; f < 15; f++) fmtPos.push([8, 15 - f - 1]);
+    fmtPos.forEach(function (pos) { if (mod[pos[0]][pos[1]] === -1) mod[pos[0]][pos[1]] = 0; });
+
+    // 버전 정보 (v7 이상)
+    if (version >= 7) {
+      var vbits = VBITS[version];
+      for (var vi = 0; vi < 18; vi++) {
+        var bit = (vbits >> vi) & 1;
+        var vr = Math.floor(vi / 3), vc = vi % 3 + size - 11;
+        if (mod[vr][vc] === -1) mod[vr][vc] = bit;
+        if (mod[vc][vr] === -1) mod[vc][vr] = bit;
+      }
+    }
+    mod[size - 8][8] = 1;   // 다크 모듈
+
+    // 데이터 배치 (마스크 0: (r+c) % 2 === 0)
+    var idx = 0, up = true;
+    for (var col = size - 1; col > 0; col -= 2) {
+      if (col === 6) col = 5;
+      for (var k = 0; k < size; k++) {
+        var row = up ? size - 1 - k : k;
+        for (var ccx = 0; ccx < 2; ccx++) {
+          var cx = col - ccx;
+          if (mod[row][cx] !== -1) continue;
+          var dbits = (idx < bits.length) ? bits[idx++] : 0;
+          var maskBit = ((row + cx) % 2 === 0) ? 1 : 0;
+          mod[row][cx] = dbits ^ maskBit;
+        }
+      }
+      up = !up;
+    }
+
+    // 형식 정보 (레벨 M = 0, 마스크 0)
+    var fmtData = (0 << 3) | 0;
+    var dd = fmtData << 10;
+    for (var bi = 14; bi >= 10; bi--) { if ((dd >> bi) & 1) dd ^= 0x537 << (bi - 10); }
+    var fmt = ((fmtData << 10) | dd) ^ 0x5412;
+    for (var fi = 0; fi < 15; fi++) {
+      var fbit = (fmt >> fi) & 1;
+      if (fi < 6) mod[fi][8] = fbit;
+      else if (fi < 8) mod[fi + 1][8] = fbit;
+      else mod[size - 15 + fi][8] = fbit;
+
+      if (fi < 8) mod[8][size - 1 - fi] = fbit;
+      else if (fi < 9) mod[8][15 - fi - 1 + 1] = fbit;
+      else mod[8][15 - fi - 1] = fbit;
+    }
+    return { version: version, size: size, modules: mod };
+  }
+  return { build: build, encode: encode };
+})();
+
+/* ---------------- 15. 시작 ---------------- */
+function initFromUrl() {
+  var params = new URLSearchParams(location.search);
+  var blk = params.get('block');
+  if (blk) {
+    var name = blk;
+    var hit = (state.data.blocks || []).filter(function (b) {
+      return String(b.name).toLowerCase() === String(name).toLowerCase() || String(b.id) === String(name);
+    })[0];
+    state.blockParam = hit ? hit.name : name;
+    state.filters.block = state.blockParam;
+  }
+  try {
+    var savedTab = localStorage.getItem(LS.tab);
+    if (savedTab && ['status', 'logs', 'settings'].indexOf(savedTab) >= 0) state.tab = savedTab;
+  } catch (e) {}
+  try {
+    var cfgRaw = localStorage.getItem(LS.cfg);
+    if (cfgRaw) state.cfg = JSON.parse(cfgRaw) || { url: '', key: '' };
+  } catch (e) {}
+}
+function boot() {
+  restoreWorker();
+  initFromUrl();
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.tab === state.tab);
+  });
+  loadData().then(function () {
+    var seen = null;
+    try { seen = localStorage.getItem(LS.seen); } catch (e) {}
+    if (!state.authedWorker && !seen) openAuthModal('QR 접속 · 이름(또는 사번)을 선택하거나 입력하면 바로 기록을 시작할 수 있습니다.');
+  });
+}
+
+// 테스트/디버그용 노출
+window.__app = {
+  state: state, render: render, loadData: loadData, refresh: refresh,
+  switchTab: switchTab, setFilter: setFilter,
+  openShutdownModal: openShutdownModal, saveShutdown: saveShutdown, closeShutdownModal: closeShutdownModal,
+  toggleReopen: toggleReopen, statusOf: statusOf, filteredShutdowns: filteredShutdowns,
+  toggleValveChip: toggleValveChip, addValveFromInput: addValveFromInput, setReason: setReason,
+  askDeleteLog: askDeleteLog, deleteLog: deleteLog, askDeleteShutdown: askDeleteShutdown, deleteShutdown: deleteShutdown,
+  askConfirm: askConfirm, resolveConfirm: resolveConfirm,
+  pickWorker: pickWorker, submitAuth: submitAuth, setWorker: setWorker, logoutWorker: logoutWorker,
+  openAuthModal: openAuthModal, saveWorker: saveWorker, addWorkerInline: addWorkerInline,
+  addBlockInline: addBlockInline, addValveInline: addValveInline,
+  askDeleteBlock: askDeleteBlock, askDeleteValve: askDeleteValve, deleteBlock: deleteBlock, deleteValve: deleteValve,
+  saveConfig: saveConfig, testDb: testDb, disconnectDb: disconnectDb, persistCfg: persistCfg,
+  QR: QR, seedData: seedData, saveLocal: saveLocal, readLocal: readLocal,
+  itemsOf: itemsOf, valvesOfBlock: valvesOfBlock, sortedBlocks: sortedBlocks, addLog: addLog,
+  diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase
+};
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
