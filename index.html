@@ -698,6 +698,115 @@
   .fchip .hyd-svg { width: 12px; height: 12px; display: inline-block; vertical-align: -2px; color: #dc2626; }
   .fchip.on .hyd-svg { color: #fecdd3; }
   .fchip.hyd.on { background: #9f1239; border-color: #9f1239; }
+
+  /* ---------- 데스크탑 3분할 모드 (1024px 이상) · 설정 드로어 ---------- */
+  /* 모바일/태블릿(≤1023px)에서는 데스크탑 전용 버튼을 숨긴다 (5탭 · FAB 그대로 유지) */
+  .desk-only { display: none !important; }
+  .head-tool-btn {
+    border: 1px solid rgba(255,255,255,0.32);
+    background: rgba(255,255,255,0.13);
+    color: #fff; font-size: 11px; font-weight: 700;
+    padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    white-space: nowrap; line-height: 1.25;
+  }
+  .head-tool-btn:active { filter: brightness(1.12); }
+  /* 설정 사이드 드로어 (데스크탑 헤더 ⚙️ 설정 버튼 → 모달 위, 입력 모달 아래 z-index) */
+  .settings-drawer-backdrop {
+    position: fixed; inset: 0; z-index: 55;
+    background: rgba(15,23,42,0.5);
+    display: none; justify-content: flex-end;
+  }
+  .settings-drawer-backdrop.open { display: flex; }
+  .settings-drawer {
+    width: min(468px, 100vw); height: 100%;
+    background: var(--bg); box-shadow: -12px 0 36px rgba(15,23,42,0.28);
+    display: flex; flex-direction: column;
+    animation: drawerIn 0.18s ease;
+  }
+  @keyframes drawerIn { from { transform: translateX(24px); opacity: 0.6; } to { transform: translateX(0); opacity: 1; } }
+  .settings-drawer-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 12px 14px; background: linear-gradient(180deg, #7f1d1d 0%, #991b1b 100%);
+    color: #fff; flex-shrink: 0;
+  }
+  .settings-drawer-title { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
+  .settings-drawer-head .modal-close { background: rgba(255,255,255,0.18); color: #fff; }
+  .settings-drawer-body {
+    flex: 1 1 auto; overflow-y: auto;
+    padding: 12px 14px calc(24px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  /* 3분할 그리드: 좌 차단 현황 · 중 블록 현황/수정 내역 · 우 소화전 고장 */
+  .desk-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px; align-items: stretch;
+  }
+  .desk-col {
+    min-width: 0; display: flex; flex-direction: column;
+    background: #fbfcfe; border: 1px solid var(--border); border-radius: 16px;
+    padding: 12px 12px 8px; box-shadow: 0 1px 3px rgba(16,24,40,0.04);
+  }
+  .desk-col-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; flex-shrink: 0; min-height: 34px;
+  }
+  .desk-col-title {
+    margin: 0; font-size: 15px; font-weight: 800; color: var(--primary);
+    display: flex; align-items: center; gap: 6px; letter-spacing: -0.3px; white-space: nowrap;
+  }
+  .desk-col-title .hyd-svg { width: 19px; height: 19px; color: #dc2626; }
+  .desk-add-btn {
+    border: none; background: var(--danger); color: #fff;
+    font-size: 12px; font-weight: 800; padding: 7px 12px; border-radius: 9px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .desk-add-btn.fault { background: #b91c1c; }
+  .desk-add-btn:active { transform: translateY(1px); }
+  .desk-ro-tag {
+    font-size: 10.5px; font-weight: 700; color: #92400e; background: var(--warn-soft);
+    border: 1px solid #fde68a; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .desk-col-body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    padding: 1px 4px 6px 1px; overscroll-behavior: contain;
+  }
+  .desk-col-body::-webkit-scrollbar { width: 8px; }
+  .desk-col-body::-webkit-scrollbar-thumb { background: #d7deea; border-radius: 999px; }
+  /* 가운데 칼럼 상단의 블록 현황 / 수정 내역 세그먼트 전환 탭 */
+  .desk-seg {
+    display: flex; width: 100%; gap: 3px; padding: 3px;
+    background: #eef1f6; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .desk-seg-btn {
+    flex: 1 1 0; min-width: 0; border: none; background: transparent; color: var(--muted);
+    font-size: 12px; font-weight: 800; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .desk-seg-btn.on { background: var(--surface); color: var(--primary); box-shadow: 0 1px 2px rgba(16,24,40,0.12); }
+  .desk-col .fault-head { display: none; }
+  /* 좁은 화면으로 줄였을 때 설정 드로어가 깨지지 않도록 전체 폭 · 내부 스크롤 유지 */
+  @media (max-width: 1023px) {
+    .settings-drawer { width: 100vw; max-width: 100vw; }
+  }
+  @media (min-width: 1024px) {
+    body { padding-bottom: 24px; }
+    header { padding: 12px 22px; }
+    .header-title { font-size: 17px; }
+    .header-title small { font-size: 11px; }
+    .head-right { gap: 8px; }
+    .desk-only { display: inline-flex !important; align-items: center; gap: 4px; }
+    main, main#appMain { max-width: 1560px; margin: 0 auto; padding: 16px 22px 24px; }
+    nav.bottom-nav { display: none !important; }
+    #fab { display: none !important; }
+    #toast { bottom: 30px; }
+    .desk-col-body { max-height: calc(100vh - 170px); }
+    body.gate-active header,
+    body.gate-active main,
+    body.gate-active #fab,
+    body.gate-active nav.bottom-nav,
+    body.gate-active #settingsDrawer { display: none !important; }
+  }
 </style>
 </head>
 <body class="gate-active">
@@ -755,6 +864,8 @@
     <div class="header-title">🚒 소화전 블록 밸브 개폐 관리<small>QR 스캔 → 차단 등록 · 재개방 · 이력 자동 기록</small></div>
     <div class="head-right">
       <span id="modeBadge" class="mode-badge">로컬 체험</span>
+      <button type="button" id="headerRefreshBtn" class="head-tool-btn desk-only" onclick="headerRefresh()" title="새로고침" aria-label="새로고침">↻ 새로고침</button>
+      <button type="button" id="headerSettingsBtn" class="head-tool-btn desk-only" onclick="openSettingsDrawer()">⚙️ 설정</button>
       <button id="workerChip" class="worker-chip readonly" onclick="openAuthModal()">🔒 조회 모드</button>
     </div>
   </div>
@@ -782,6 +893,17 @@
     <span class="nav-icon">⚙️</span><span class="nav-label">설정</span>
   </button>
 </nav>
+
+<!-- 데스크탑 설정 드로어 (1024px 이상 헤더 ⚙️ 설정 버튼으로 열림 · 모바일은 설정 탭 그대로) -->
+<div id="settingsDrawer" class="settings-drawer-backdrop" aria-hidden="true" onclick="if(event.target===this) closeSettingsDrawer()">
+  <aside class="settings-drawer" role="dialog" aria-modal="true" aria-label="설정">
+    <div class="settings-drawer-head">
+      <span class="settings-drawer-title">⚙️ 설정</span>
+      <button type="button" class="modal-close" id="settingsDrawerClose" onclick="closeSettingsDrawer()" aria-label="설정 닫기">✕</button>
+    </div>
+    <div id="settingsDrawerBody" class="settings-drawer-body"></div>
+  </aside>
+</div>
 
 <!-- 안전원 인증 / 전환 -->
 <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
@@ -1047,6 +1169,8 @@ var HYD_LOG_KIND = {
 
 var state = {
   tab: 'status',
+  deskRight: 'blocks',   /* 데스크탑 가운데 칼럼: blocks(블록 현황) | logs(수정 내역) */
+  settingsOpen: false,   /* 데스크탑 설정 사이드 드로어 열림 여부 */
   authedWorker: null,
   cfg: { url: '', key: '' },
   data: { workers: [], blocks: [], valves: [], shutdowns: [], items: [], logs: [], hydrants: [] },
@@ -1688,6 +1812,11 @@ function lockApp() {
   setWorker(null);
   setViewOnly(false);
   setUnlocked(false);
+  /* 잠금 시 데스크탑 설정 드로어도 닫아 둔다 (다시 입장했을 때 튀어나오지 않게) */
+  state.settingsOpen = false;
+  state.workerEdit = false;
+  var sd = document.getElementById('settingsDrawer');
+  if (sd) sd.classList.remove('open');
   var m = document.getElementById('authModal');
   if (m) m.classList.remove('open');
   openGate(1);
@@ -1873,14 +2002,14 @@ function switchTab(tab) {
   paintNav();
   render();
 }
-/* 하단 탭 활성화 · FAB 표시/문구 */
+/* 하단 탭 활성화 · FAB 표시/문구 (데스크탑 3분할 모드에서는 FAB 숨김) */
 function paintNav() {
   document.querySelectorAll('.nav-btn').forEach(function (b) {
     b.classList.toggle('active', b.dataset.tab === state.tab);
   });
   var fab = document.getElementById('fab');
   if (fab) {
-    var showFab = !isViewOnly() && (state.tab === 'status' || state.tab === 'faults');
+    var showFab = !isDesktop() && !isViewOnly() && (state.tab === 'status' || state.tab === 'faults');
     fab.style.display = showFab ? 'flex' : 'none';
     fab.textContent = state.tab === 'faults' ? '＋ 고장 등록' : '＋ 차단 등록';
   }
@@ -1895,10 +2024,184 @@ function renderReadonlyNote() {
   return '<div class="ro-banner">👁 <b>조회 전용</b> — 보기만 가능합니다. ' +
     '<button onclick="openAuthModal()">안전원 선택</button> 후 차단 등록·개방·수정·삭제가 가능합니다.</div>';
 }
+
+/* ---------------- 8-0. 데스크탑 3분할 모드 (1024px 이상) ----------------
+   · 1023px 이하: 기존 모바일 5탭 + 하단 탭 바 + FAB 그대로
+   · 1024px 이상: 헤더 고정 + 3칼럼(좌 차단 현황 · 중 블록 현황/수정 내역 · 우 소화전 고장)
+   · 설정은 헤더 ⚙️ 설정 버튼 → 사이드 드로어 (모바일은 기존 설정 탭)
+   ------------------------------------------------------------- */
+var DESK_QUERY = '(min-width: 1024px)';
+function isDesktop() {
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.matchMedia === 'function') {
+      return !!window.matchMedia(DESK_QUERY).matches;
+    }
+    if (typeof window !== 'undefined' && window && typeof window.innerWidth === 'number') {
+      return window.innerWidth >= 1024;
+    }
+  } catch (e) {}
+  return false;
+}
+var DESK_COL_BODY_IDS = ['deskColStatusBody', 'deskColSideBody', 'deskColFaultsBody'];
+/* 다시 그릴 때 칼럼별 독립 스크롤 위치가 맨 위로 튀지 않게 보관/복원 */
+function captureDeskScroll() {
+  var out = {};
+  for (var i = 0; i < DESK_COL_BODY_IDS.length; i++) {
+    var id = DESK_COL_BODY_IDS[i], el = null;
+    try { el = document.getElementById(id); } catch (e) {}
+    if (el && typeof el.scrollTop === 'number' && el.scrollTop > 0) out[id] = el.scrollTop;
+  }
+  return out;
+}
+function restoreDeskScroll(map) {
+  if (!map) return;
+  for (var k in map) {
+    if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+    try {
+      var el = document.getElementById(k);
+      if (el) el.scrollTop = map[k];
+    } catch (e) {}
+  }
+}
+/* 데스크탑 3분할 본문 HTML — 각 칼럼은 기존 렌더 함수를 그대로 재사용한다 */
+function renderDesktop() {
+  var right = state.deskRight === 'logs' ? 'logs' : 'blocks';
+  var html = '<div class="desk-grid" id="deskGrid">';
+
+  /* 1칼럼(좌): 차단 현황 */
+  html += '<section class="desk-col" id="deskColStatus" data-col="status">' +
+    '<div class="desk-col-head">' +
+      '<h2 class="desk-col-title">🚧 차단 현황</h2>' +
+      (isViewOnly()
+        ? '<span class="desk-ro-tag">👁 조회 전용</span>'
+        : '<button type="button" class="desk-add-btn" id="deskAddShutdown" onclick="openShutdownModal()">＋ 차단 등록</button>') +
+    '</div>' +
+    '<div class="desk-col-body" id="deskColStatusBody">' + renderStatus() + '</div>' +
+    '</section>';
+
+  /* 2칼럼(중): 블록 현황 / 수정 내역 전환 */
+  html += '<section class="desk-col" id="deskColSide" data-col="side">' +
+    '<div class="desk-col-head">' +
+      '<div class="desk-seg" role="tablist" aria-label="블록 현황 / 수정 내역">' +
+        '<button type="button" role="tab" id="deskSegBlocks" class="desk-seg-btn' + (right === 'blocks' ? ' on' : '') + '"' +
+          ' aria-selected="' + (right === 'blocks' ? 'true' : 'false') + '" onclick="setDeskRight(\'blocks\')">🚧 블록 현황</button>' +
+        '<button type="button" role="tab" id="deskSegLogs" class="desk-seg-btn' + (right === 'logs' ? ' on' : '') + '"' +
+          ' aria-selected="' + (right === 'logs' ? 'true' : 'false') + '" onclick="setDeskRight(\'logs\')">🕒 수정 내역</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="desk-col-body" id="deskColSideBody">' + (right === 'logs' ? renderLogs() : renderBlocks()) + '</div>' +
+    '</section>';
+
+  /* 3칼럼(우): 소화전 고장 */
+  html += '<section class="desk-col" id="deskColFaults" data-col="faults">' +
+    '<div class="desk-col-head">' +
+      '<h2 class="desk-col-title">' + hydIcon() + '<span>소화전 고장</span></h2>' +
+      (isViewOnly()
+        ? '<span class="desk-ro-tag">👁 조회 전용</span>'
+        : '<button type="button" class="desk-add-btn fault" id="deskAddFault" onclick="openFaultModal()">＋ 고장 등록</button>') +
+    '</div>' +
+    '<div class="desk-col-body" id="deskColFaultsBody">' + renderFaults() + '</div>' +
+    '</section>';
+
+  html += '</div>';
+  return html;
+}
+/* 가운데 칼럼 전환: 블록 현황 ↔ 수정 내역 */
+function setDeskRight(v) {
+  state.deskRight = (v === 'logs') ? 'logs' : 'blocks';
+  render();
+}
+/* 설정 드로어(데스크탑): 열려 있으면 본문을 renderSettings() 로 채우고 닫혀 있으면 숨긴다 */
+function syncSettingsDrawer() {
+  var el = document.getElementById('settingsDrawer');
+  if (!el) return;
+  var open = !!state.settingsOpen && isDesktop();
+  var body = document.getElementById('settingsDrawerBody');
+  if (open) {
+    if (body) {
+      var top = (typeof body.scrollTop === 'number') ? body.scrollTop : 0;
+      body.innerHTML = renderSettings();
+      if (typeof body.scrollTop === 'number') body.scrollTop = top;
+    }
+    el.classList.add('open');
+    if (el.setAttribute) el.setAttribute('aria-hidden', 'false');
+    drawQRCanvases();
+  } else {
+    el.classList.remove('open');
+    if (el.setAttribute) el.setAttribute('aria-hidden', 'true');
+  }
+}
+function openSettingsDrawer() {
+  if (!isDesktop()) { switchTab('settings'); return; }
+  state.settingsOpen = true;
+  state.workerEdit = false;
+  syncSettingsDrawer();
+}
+function closeSettingsDrawer() {
+  state.settingsOpen = false;
+  state.workerEdit = false;
+  syncSettingsDrawer();
+}
+function toggleSettingsDrawer() {
+  if (state.settingsOpen) closeSettingsDrawer();
+  else openSettingsDrawer();
+}
+/* 데스크탑 헤더 새로고침 버튼: 로컬은 다시 그리기, 실시간 DB는 GET 재조회(쓰기 없음) */
+function headerRefresh() {
+  var p = null;
+  try { p = refresh(); } catch (e) { p = null; }
+  Promise.resolve(p).then(function () {
+    toast(isLive() ? '실시간 DB에서 최신 상태를 불러왔습니다.' : '화면을 새로고침했습니다.');
+  }).catch(function () {});
+}
+/* 1024px 경계를 넘나들 때 다시 그린다. 모바일로 줄였을 때 설정 드로어는 설정 탭으로 이어 보여 준다 */
+var __lastDeskMode = null;
+function handleViewportChange() {
+  var d = isDesktop();
+  if (__lastDeskMode === null) { __lastDeskMode = d; return; }
+  if (d === __lastDeskMode) return;
+  __lastDeskMode = d;
+  if (!d && state.settingsOpen) {
+    state.settingsOpen = false;
+    state.workerEdit = false;
+    state.tab = 'settings';
+    try { localStorage.setItem(LS.tab, 'settings'); } catch (e) {}
+    try { sessionStorage.setItem(LS.tab, 'settings'); } catch (e) {}
+    try {
+      var h = '#tab=settings';
+      if (String(location.hash || '') !== h) {
+        history.replaceState(null, '', location.pathname + location.search + h);
+      }
+    } catch (e) {}
+  }
+  paintNav();
+  render();
+}
+function initViewportMode() {
+  __lastDeskMode = isDesktop();
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', handleViewportChange);
+    }
+  } catch (e) {}
+}
+
 function render() {
   var main = document.getElementById('appMain');
   if (!main) return;
   paintNav();
+
+  /* 데스크탑(≥1024px): 3분할 한 화면 (모바일 5탭 상태는 그대로 보존) */
+  if (isDesktop()) {
+    var scrolls = captureDeskScroll();
+    main.innerHTML = (isViewOnly() ? renderReadonlyNote() : '') + renderDesktop();
+    restoreDeskScroll(scrolls);
+    updateWorkerChip();
+    renderBlockBanner();
+    renderNavDot();
+    syncSettingsDrawer();
+    return;
+  }
 
   var body = '';
   if (state.tab === 'status') body = renderStatus();
@@ -1912,6 +2215,7 @@ function render() {
   renderBlockBanner();
   renderNavDot();
   if (state.tab === 'settings') drawQRCanvases();
+  syncSettingsDrawer();
 }
 function renderNavDot() {
   var all = state.data.shutdowns || [];
@@ -2001,7 +2305,7 @@ function renderStatus() {
       (all.length ? '선택한 조건에 차단 중인 밸브가 없습니다.<br/>다른 블록·기간 조건을 확인해 보세요.' :
         (isViewOnly()
           ? '등록된 차단 기록이 없습니다.<br/>조회 전용이라 새로 등록할 수는 없습니다.'
-          : '등록된 차단 기록이 없습니다.<br/>오른쪽 아래 <b>＋ 차단 등록</b>으로 시작하세요.')) +
+          : '등록된 차단 기록이 없습니다.<br/>' + (isDesktop() ? '왼쪽 칼럼 상단' : '오른쪽 아래') + ' <b>＋ 차단 등록</b>으로 시작하세요.')) +
       '</div>';
   } else {
     html += '<div class="section-label">🚧 차단 중 <span class="count">' + active.length + '건 · 미개방 밸브 ' + waiting + '개</span></div>';
@@ -2174,7 +2478,7 @@ function renderFaults() {
         ? '선택한 조건에 해당하는 소화전이 없습니다.<br/>다른 상태·블록 필터를 확인해 보세요.'
         : (isViewOnly()
           ? '등록된 소화전 고장이 없습니다.<br/>조회 전용이라 새로 등록할 수는 없습니다.'
-          : '등록된 소화전 고장이 없습니다.<br/>오른쪽 아래 <b>＋ 고장 등록</b>으로 시작하세요.')) +
+          : '등록된 소화전 고장이 없습니다.<br/>' + (isDesktop() ? '오른쪽 칼럼 상단' : '오른쪽 아래') + ' <b>＋ 고장 등록</b>으로 시작하세요.')) +
       '</div>';
     return html;
   }
@@ -4975,6 +5279,7 @@ function boot() {
   restoreViewOnly();
   initFromUrl();
   initPullToRefresh();   /* iOS 에서만 당겨서 새로고침 활성화 */
+  initViewportMode();    /* 1024px 경계에서 모바일 5탭 ↔ 데스크탑 3분할 전환 */
   paintNav();
   // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + (안전원 또는 조회 전용)이면 바로 메인으로
   applyEntryGate();
@@ -5057,6 +5362,12 @@ window.__app = {
   faultReasonCacheRead: faultReasonCacheRead, faultReasonDismissedRead: faultReasonDismissedRead,
   addHydLog: addHydLog, setFaultStatus: setFaultStatus, askDeleteFault: askDeleteFault, deleteFault: deleteFault,
   fabAction: fabAction, paintNav: paintNav,
+  /* 데스크탑 3분할 모드 · 설정 드로어 */
+  DESK_QUERY: DESK_QUERY, isDesktop: isDesktop, renderDesktop: renderDesktop, setDeskRight: setDeskRight,
+  openSettingsDrawer: openSettingsDrawer, closeSettingsDrawer: closeSettingsDrawer, toggleSettingsDrawer: toggleSettingsDrawer,
+  syncSettingsDrawer: syncSettingsDrawer, headerRefresh: headerRefresh,
+  captureDeskScroll: captureDeskScroll, restoreDeskScroll: restoreDeskScroll,
+  handleViewportChange: handleViewportChange, initViewportMode: initViewportMode,
   /* 당겨서 새로고침 (iOS 전용) */
   PTR: PTR, isIOSDevice: isIOSDevice, isStandaloneApp: isStandaloneApp, anyModalOpen: anyModalOpen,
   pageScrollY: pageScrollY, ptrTouchStart: ptrTouchStart, ptrTouchMove: ptrTouchMove, ptrTouchEnd: ptrTouchEnd,
