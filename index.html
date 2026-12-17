@@ -26,8 +26,10 @@
     --radius: 14px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* 커스텀 당겨서 새로고침은 iOS 전용 → 안드로이드는 브라우저 기본 새로고침을 그대로 쓴다 */
   html { height: 100%; }
   body { min-height: 100%; }
+  body.is-ios { overscroll-behavior-y: contain; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
@@ -519,9 +521,111 @@
     border: none; background: #b45309; color: #fff; font-size: 11px; font-weight: 700;
     padding: 4px 8px; border-radius: 8px; cursor: pointer; margin-left: 2px;
   }
+  textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 13px; background: #fff; color: var(--text); font-family: inherit;
+    line-height: 1.45; resize: vertical; min-height: 58px;
+  }
+
+  /* ---------- 당겨서 새로고침 인디케이터 ---------- */
+  #ptr {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 70;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 52px; margin-top: -52px;
+    font-size: 12px; font-weight: 800; color: #fff; letter-spacing: -0.2px;
+    background: linear-gradient(180deg, #7f1d1d 0%, #991b1b 100%);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    transition: margin-top 0.18s ease;
+    pointer-events: none;
+  }
+  #ptr.show { transition: none; }
+  body:not(.is-ios) #ptr { display: none; }
+  #ptr.ready { background: linear-gradient(180deg, #b91c1c 0%, #dc2626 100%); }
+  #ptr .ptr-icon { font-size: 13px; }
+  #ptr .ptr-spin {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.45); border-top-color: #fff;
+    border-radius: 50%;
+  }
+  #ptr.refreshing .ptr-spin { animation: ptrspin 0.7s linear infinite; }
+  @keyframes ptrspin { to { transform: rotate(360deg); } }
+
+  /* ---------- 소화전 고장 탭 ---------- */
+  .fault-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .fault-stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 8px; text-align: center;
+  }
+  .fault-stat b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -0.5px; }
+  .fault-stat span { font-size: 10.5px; color: var(--muted); }
+  .fault-stat.broken b { color: var(--danger); }
+  .fault-stat.repairing b { color: var(--warn); }
+  .fault-stat.fixed b { color: var(--success); }
+  .fault-filter { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; }
+  .fault-filter::-webkit-scrollbar { display: none; }
+  .ff-chip {
+    border: 1px solid var(--border); background: #fff; color: var(--muted);
+    font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .ff-chip b { font-weight: 800; }
+  .ff-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .ff-chip.on.broken { background: var(--danger); border-color: var(--danger); }
+  .ff-chip.on.repairing { background: var(--warn); border-color: var(--warn); }
+  .ff-chip.on.fixed { background: var(--success); border-color: var(--success); }
+  .fx-card {
+    background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--danger);
+    border-radius: var(--radius); padding: 10px; margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(16,24,40,0.04); cursor: pointer;
+  }
+  .fx-card:active { filter: brightness(0.995); }
+  .fx-card.repairing { border-left-color: #f59e0b; }
+  .fx-card.fixed { border-left-color: var(--success); opacity: 0.9; }
+  .fx-card.open { box-shadow: 0 2px 10px rgba(16,24,40,0.09); }
+  .fx-num {
+    background: var(--primary); color: #fff; font-size: 12px; font-weight: 800;
+    padding: 3px 8px; border-radius: 7px; white-space: nowrap;
+  }
+  .fx-block { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .fx-status {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .fx-status.broken { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); }
+  .fx-status.repairing { background: var(--warn-soft); color: var(--warn); border: 1px solid #fde68a; }
+  .fx-status.fixed { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+  .fx-reason {
+    font-size: 12.5px; font-weight: 700; line-height: 1.35; margin-top: 6px;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .fx-memo {
+    font-size: 11.5px; color: #4b5563; line-height: 1.4; margin-top: 3px;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .fx-by { font-size: 10.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .fx-chg { color: #6b7280; }
+  .fx-seg { display: flex; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f4f9; }
+  .fx-seg button {
+    flex: 1; border: 1px solid var(--border); background: #f8fafc; color: #475569;
+    font-size: 11.5px; font-weight: 700; padding: 7px 0; border-radius: 9px; cursor: pointer;
+  }
+  .fx-seg button:active { filter: brightness(0.95); }
+  .fx-seg button.on.broken { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .fx-seg button.on.repairing { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+  .fx-seg button.on.fixed { background: var(--success); border-color: var(--success); color: #fff; }
+  .fx-locked {
+    font-size: 11px; color: #92400e; background: var(--warn-soft); border: 1px solid #fde68a;
+    border-radius: 9px; padding: 6px 8px; margin-top: 8px; line-height: 1.4; word-break: keep-all;
+  }
+  .fx-foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+  .log-act.hyd { background: #fff1f2; color: #9f1239; }
+  .log-icon.hyd { background: #fff1f2; }
+  .fchip.hyd.on { background: #9f1239; border-color: #9f1239; }
 </style>
 </head>
 <body class="gate-active">
+<!-- 당겨서 새로고침 인디케이터 (최상단에서 아래로 당길 때만 보임) -->
+<div id="ptr" aria-hidden="true"></div>
 <!-- 접속 잠금 · 2단계 입장 게이트 (비밀번호 → 안전원) -->
 <div id="lockGate" class="open" role="dialog" aria-modal="true" aria-label="접속 잠금">
   <div class="gate-card">
@@ -582,11 +686,14 @@
 
 <main id="appMain"></main>
 
-<button id="fab" class="fab" onclick="openShutdownModal()">＋ 차단 등록</button>
+<button id="fab" class="fab" onclick="fabAction()">＋ 차단 등록</button>
 
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="status" onclick="switchTab('status')">
     <span class="nav-icon">🚒</span><span>차단 현황</span>
+  </button>
+  <button class="nav-btn" data-tab="faults" onclick="switchTab('faults')">
+    <span class="nav-icon">🧯</span><span>소화전 고장</span>
   </button>
   <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
     <span class="nav-icon">🕒</span><span>수정 내역</span>
@@ -679,6 +786,54 @@
   </div>
 </div>
 
+<!-- 소화전 고장 등록 / 수정 (기존 차단 등록과 완전히 별도) -->
+<div id="fxModal" class="modal-backdrop" onclick="if(event.target===this) closeFaultModal()">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="fxTitle">소화전 고장 등록</span>
+      <button class="modal-close" onclick="closeFaultModal()">✕</button>
+    </div>
+    <input type="hidden" id="fxEditId" />
+    <div class="field">
+      <label>블록 선택 <span class="muted-sm">— 소화전 번호의 앞자리 (1~66블록)</span></label>
+      <div class="inline-add" style="margin-bottom:6px">
+        <input id="fxBlockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterFaultBlockPicker()" />
+        <input id="fxBlockJump" type="text" inputmode="numeric" placeholder="번호" style="max-width:74px" onkeydown="if(event.key==='Enter'){event.preventDefault();jumpToFaultBlock();}" />
+        <button type="button" onclick="jumpToFaultBlock()">이동</button>
+      </div>
+      <div id="fxBlockGrid" class="block-grid"></div>
+      <div id="fxBlockEmpty" class="muted-sm" style="display:none; padding:4px 2px">일치하는 블록이 없습니다.</div>
+    </div>
+    <div class="field">
+      <label>소화전 번호 <span class="muted-sm">— <b id="fxCurPick">-</b></span></label>
+      <div id="fxQuickSub" class="chip-pick"></div>
+      <div class="inline-add">
+        <input id="fxNumInput" type="text" inputmode="numeric" placeholder="번호 직접 입력 (예: 3 → 12-3, 또는 12-3)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFaultNumInput();}" />
+        <button type="button" onclick="applyFaultNumInput()">선택</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>선택한 소화전</label>
+      <div id="fxPicked" class="chip-list" style="margin-top:0"></div>
+    </div>
+    <div class="field">
+      <label>고장 사유 *</label>
+      <div id="fxReasonQuick" class="chip-pick"></div>
+      <input id="fxReason" type="text" placeholder="예: 밸브 잠김 / 압력 저하 / 누수" oninput="syncFaultReasonChips()" />
+    </div>
+    <div class="field">
+      <label>문제 메모 <span class="muted-sm">(선택)</span></label>
+      <textarea id="fxMemo" rows="2" placeholder="예: 3층 복도 소화전, 손잡이 파손"></textarea>
+    </div>
+    <div class="field">
+      <label>상태</label>
+      <div id="fxStatusPick" class="chip-pick" style="margin-bottom:0"></div>
+    </div>
+    <button class="btn-full" onclick="saveFault()">저장</button>
+    <button id="fxDelBtn" class="btn-full danger" style="display:none" onclick="askDeleteFaultFromModal()">이 소화전 고장 기록 삭제</button>
+  </div>
+</div>
+
 <!-- 안전원 등록/수정 -->
 <div id="workerModal" class="modal-backdrop" onclick="if(event.target===this) closeWorkerModal()">
   <div class="modal-sheet">
@@ -759,11 +914,40 @@ var ACTION_META = {
   delete:   { label: '기록 삭제', icon: '🗑️' }
 };
 
+/* =============================================================
+   소화전 고장 (기존 차단 현황과 완전 분리)
+   · 추가 SQL 없이 이미 anon 권한이 열린 valve_shutdowns 한 테이블을 재사용한다.
+     block_name 이 HYD_PREFIX('HXD1:') 로 시작하는 행만 고장 기록으로 읽고,
+     loadData() 단계에서 차단 데이터(shutdowns/items)와 완전히 갈라 놓는다.
+   · valve_logs.action 은 DB CHECK 제약(create/reopen/unreopen/edit/delete)이 있어
+     새 액션명을 만들 수 없다. 대신 detail 앞에 HYD_LOG_PREFIX('HXL1:종류|') 마커를 붙여
+     수정 내역 탭에서 고장 전용 액션명·배지로 보여 준다.
+   ============================================================= */
+var HYD_PREFIX = 'HXD1:';        /* valve_shutdowns.block_name 마커 + 소화전 번호 */
+var HYD_NOTE_PREFIX = 'hxf1:';   /* valve_shutdowns.note 에 상태·메모를 담는 JSON 접두어 */
+var HYD_LOG_PREFIX = 'HXL1:';    /* valve_logs.detail 마커 (종류|내용) */
+
+var HYD_STATUS = {
+  broken:    { label: '고장',   icon: '🚨', order: 0 },
+  repairing: { label: '수리중', icon: '🔧', order: 1 },
+  fixed:     { label: '수리완료', icon: '✅', order: 2 }
+};
+/* 수정 내역에 남는 고장 액션 (DB action 값은 create/edit/delete 안에서 매칭) */
+var HYD_LOG_KIND = {
+  new:     { label: '소화전 고장 등록', icon: '🧯', action: 'create' },
+  broken:  { label: '소화전 고장 전환', icon: '🚨', action: 'edit' },
+  rep:     { label: '소화전 수리중',   icon: '🔧', action: 'edit' },
+  fixed:   { label: '소화전 수리완료', icon: '✅', action: 'edit' },
+  edit:    { label: '소화전 고장 수정', icon: '✏️', action: 'edit' },
+  del:     { label: '소화전 고장 삭제', icon: '🗑️', action: 'delete' }
+};
+var HYD_QUICK_REASONS = ['밸브 잠김', '압력 저하', '누수', '손상·파손', '동파', '표시 불량'];
+
 var state = {
   tab: 'status',
   authedWorker: null,
   cfg: { url: '', key: '' },
-  data: { workers: [], blocks: [], valves: [], shutdowns: [], items: [], logs: [] },
+  data: { workers: [], blocks: [], valves: [], shutdowns: [], items: [], logs: [], hydrants: [] },
   filters: { sort: 'desc', block: 'all', period: 'all', from: '', to: '', includeDone: false },
   logFilter: 'all',
   logWorker: 'all',
@@ -774,7 +958,16 @@ var state = {
   doneOpen: false,
   expandedIds: {},
   liveError: '',
-  viewOnly: false
+  viewOnly: false,
+  /* 소화전 고장 탭 */
+  faultFilter: 'all',       /* all | broken | repairing | fixed */
+  faultBlock: 'all',        /* all | '12블록' */
+  faultDoneOpen: false,     /* 수리완료 섹션 펼침 */
+  faultPick: '',            /* 모달에서 고른 소화전 번호 (예: '12-3') */
+  faultBlockPickId: '',     /* 모달에서 고른 블록 id */
+  faultStatusPick: 'broken',
+  faultEditId: '',
+  expandedFaults: {}
 };
 
 /* ---------------- 1. 유틸 ---------------- */
@@ -889,19 +1082,146 @@ function readLocal() {
     if (!raw) {
       var seed = seedData();
       localStorage.setItem(LS.data, JSON.stringify(seed));
-      return seed;
+      return splitHydrantData(seed);
     }
     var d = JSON.parse(raw);
-    return {
+    return splitHydrantData({
       workers: d.workers || [], blocks: d.blocks || [], valves: d.valves || [],
       shutdowns: d.shutdowns || [], items: d.items || [], logs: d.logs || []
-    };
+    });
   } catch (e) {
-    return seedData();
+    return splitHydrantData(seedData());
   }
 }
+/* 로컬 저장은 DB(valve_shutdowns)와 같은 모양으로 되돌려 쓴다.
+   → 고장 행은 shutdowns 배열 안에 마커와 함께 섞여 저장되고,
+     읽을 때 splitHydrantData() 가 다시 갈라 놓는다 (DB와 동일한 규칙). */
+function localSnapshot() {
+  var d = state.data || {};
+  return {
+    workers: d.workers || [], blocks: d.blocks || [], valves: d.valves || [],
+    shutdowns: (d.shutdowns || []).concat(d.hydrants || []),
+    items: d.items || [], logs: d.logs || []
+  };
+}
 function saveLocal() {
-  try { localStorage.setItem(LS.data, JSON.stringify(state.data)); } catch (e) {}
+  try { localStorage.setItem(LS.data, JSON.stringify(localSnapshot())); } catch (e) {}
+}
+
+/* ---------------- 3-1. 소화전 고장 행 구분 · 분리 ---------------- */
+/* 고장 행인가? (valve_shutdowns.block_name 마커) */
+function isHydRow(s) {
+  return String((s && s.block_name) || '').indexOf(HYD_PREFIX) === 0;
+}
+/* 고장 행에서 소화전 번호 추출 ('HXD1:12-3' → '12-3') */
+function hydNumOf(row) {
+  return String((row && row.block_name) || '').slice(HYD_PREFIX.length).trim();
+}
+/* 소화전 번호의 블록 라벨 ('12-3' → '12블록', 숫자 없으면 '') */
+function hydBlockLabel(num) {
+  var n = valveBlockNum(num);
+  return n === null ? '' : (n + '블록');
+}
+/* note 안의 고장 상태·메모 읽기 (깨진 값은 고장 상태로 안전하게) */
+function parseHydNote(raw) {
+  var out = { status: 'broken', memo: '', by: '', at: '' };
+  var s = String(raw == null ? '' : raw);
+  if (s.indexOf(HYD_NOTE_PREFIX) !== 0) return out;
+  try {
+    var o = JSON.parse(s.slice(HYD_NOTE_PREFIX.length));
+    if (o && typeof o === 'object') {
+      var st = String(o.s || 'broken');
+      out.status = HYD_STATUS[st] ? st : 'broken';
+      out.memo = String(o.memo || '');
+      out.by = String(o.by || '');
+      out.at = String(o.at || '');
+    }
+  } catch (e) {}
+  return out;
+}
+function buildHydNote(status, memo, by, at) {
+  return HYD_NOTE_PREFIX + JSON.stringify({
+    s: HYD_STATUS[status] ? status : 'broken',
+    memo: String(memo == null ? '' : memo),
+    by: String(by == null ? '' : by),
+    at: String(at == null ? '' : at)
+  });
+}
+/* ★ 핵심 분리 지점: DB 에서 받은(shutdowns, items) 를 그대로 두면
+   기존 차단 카드·블록별 차단 현황·블록 필터·차단 등록 모달 그리드에 고장 행이 샌다.
+   loadData() 가 이 함수를 거치면서 고장 행은 shutdowns 에서 빠져 hydrants 로만 들어가고,
+   그 행에 딸린 items 도 함께 빠진다. */
+function splitHydrantData(data) {
+  var d = data || {};
+  var shutdowns = [], hydrants = [], hydIds = {};
+  (d.shutdowns || []).forEach(function (s) {
+    if (isHydRow(s)) {
+      hydrants.push(s);
+      if (s && s.id) hydIds[String(s.id)] = 1;
+    } else {
+      shutdowns.push(s);
+    }
+  });
+  var items = (d.items || []).filter(function (it) {
+    return !hydIds[String((it && it.shutdown_id) || '')];
+  });
+  /* 이미 분리된 데이터를 다시 넘겨도 안전하게(중복 없이) 합칩니다. */
+  var seen = {}, mergedHyd = [];
+  hydrants.concat(d.hydrants || []).forEach(function (r) {
+    if (!r || !isHydRow(r)) return;
+    var k = String(r.id || '');
+    if (k && seen[k]) return;
+    if (k) seen[k] = 1;
+    mergedHyd.push(r);
+  });
+  return {
+    workers: d.workers || [], blocks: d.blocks || [], valves: d.valves || [],
+    shutdowns: shutdowns, items: items, logs: d.logs || [], hydrants: mergedHyd
+  };
+}
+/* 화면용 고장 목록 (상태·메모를 note 에서 풀어서) */
+function hydrants() {
+  return (state.data.hydrants || []).map(function (r) {
+    var n = parseHydNote(r.note);
+    var num = hydNumOf(r);
+    return {
+      id: r.id, num: num, block: hydBlockLabel(num),
+      reason: String(r.reason || ''), memo: n.memo, status: n.status, by: n.by, at: n.at,
+      created_by_name: r.created_by_name || '', created_by_emp_no: r.created_by_emp_no || '',
+      created_at: r.created_at || r.shutdown_at || '', updated_at: r.updated_at || '', raw: r
+    };
+  });
+}
+/* 고장·수리중 먼저, 수리완료 뒤 · 같은 상태면 최근 변경 순 */
+function hydrantsSorted() {
+  function t(f) { var v = new Date(f.at || f.updated_at || f.created_at || 0).getTime(); return isNaN(v) ? 0 : v; }
+  return hydrants().slice().sort(function (a, b) {
+    var oa = (HYD_STATUS[a.status] || HYD_STATUS.broken).order;
+    var ob = (HYD_STATUS[b.status] || HYD_STATUS.broken).order;
+    if (oa !== ob) return oa - ob;
+    return t(b) - t(a);
+  });
+}
+function hydById(id) {
+  var list = hydrants();
+  for (var i = 0; i < list.length; i++) { if (String(list[i].id) === String(id)) return list[i]; }
+  return null;
+}
+/* 수정 내역(로그) 쪽 마커 */
+function isHydLog(l) {
+  return String((l && l.detail) || '').indexOf(HYD_LOG_PREFIX) === 0;
+}
+function parseHydLog(l) {
+  var s = String((l && l.detail) || '').slice(HYD_LOG_PREFIX.length);
+  var i = s.indexOf('|');
+  var kind = i >= 0 ? s.slice(0, i) : 'new';
+  var meta = HYD_LOG_KIND[kind] || { label: '소화전 고장', icon: '🧯', action: 'edit' };
+  return { kind: kind, text: i >= 0 ? s.slice(i + 1) : s, meta: meta };
+}
+function hydKindForStatus(status) {
+  if (status === 'fixed') return 'fixed';
+  if (status === 'repairing') return 'rep';
+  return 'broken';
 }
 
 /* ---------------- 4. Supabase REST ---------------- */
@@ -967,10 +1287,10 @@ async function loadData() {
         sbFetch('/rest/v1/valve_shutdown_items?select=*&order=sort_order.asc'),
         sbFetch('/rest/v1/valve_logs?select=*&order=created_at.desc&limit=500')
       ]);
-      state.data = {
+      state.data = splitHydrantData({
         workers: r[0] || [], blocks: r[1] || [], valves: r[2] || [],
         shutdowns: r[3] || [], items: r[4] || [], logs: r[5] || []
-      };
+      });
       setMode('live');
     } catch (e) {
       setMode('error', String(e && e.message || e));
@@ -1435,15 +1755,38 @@ function blockFilterOptions() {
 }
 
 /* ---------------- 8. 렌더 ---------------- */
+var TABS = ['status', 'faults', 'logs', 'settings'];
 function switchTab(tab) {
+  if (TABS.indexOf(tab) < 0) tab = 'status';
   state.tab = tab;
+  /* 새로고침·재접속에도 탭 유지: localStorage + sessionStorage + #tab= */
   try { localStorage.setItem(LS.tab, tab); } catch (e) {}
+  try { sessionStorage.setItem(LS.tab, tab); } catch (e) {}
+  try {
+    var h = '#tab=' + tab;
+    if (String(location.hash || '') !== h) {
+      history.replaceState(null, '', location.pathname + location.search + h);
+    }
+  } catch (e) {}
+  paintNav();
+  render();
+}
+/* 하단 탭 활성화 · FAB 표시/문구 */
+function paintNav() {
   document.querySelectorAll('.nav-btn').forEach(function (b) {
-    b.classList.toggle('active', b.dataset.tab === tab);
+    b.classList.toggle('active', b.dataset.tab === state.tab);
   });
   var fab = document.getElementById('fab');
-  if (fab) fab.style.display = (tab === 'status' && !isViewOnly()) ? 'flex' : 'none';
-  render();
+  if (fab) {
+    var showFab = !isViewOnly() && (state.tab === 'status' || state.tab === 'faults');
+    fab.style.display = showFab ? 'flex' : 'none';
+    fab.textContent = state.tab === 'faults' ? '＋ 고장 등록' : '＋ 차단 등록';
+  }
+}
+/* FAB은 탭에 따라 차단 등록 / 소화전 고장 등록을 열어 준다 */
+function fabAction() {
+  if (state.tab === 'faults') openFaultModal();
+  else openShutdownModal();
 }
 /* 조회 전용 안내 */
 function renderReadonlyNote() {
@@ -1453,14 +1796,11 @@ function renderReadonlyNote() {
 function render() {
   var main = document.getElementById('appMain');
   if (!main) return;
-  document.querySelectorAll('.nav-btn').forEach(function (b) {
-    b.classList.toggle('active', b.dataset.tab === state.tab);
-  });
-  var fab = document.getElementById('fab');
-  if (fab) fab.style.display = (state.tab === 'status' && !isViewOnly()) ? 'flex' : 'none';
+  paintNav();
 
   var body = '';
   if (state.tab === 'status') body = renderStatus();
+  else if (state.tab === 'faults') body = renderFaults();
   else if (state.tab === 'logs') body = renderLogs();
   else body = renderSettings();
   main.innerHTML = (isViewOnly() ? renderReadonlyNote() : '') + body;
@@ -1475,6 +1815,10 @@ function renderNavDot() {
   var pending = all.filter(function (s) { return statusOf(s.id).key !== 'all'; }).length;
   var btn = document.querySelector('.nav-btn[data-tab="status"] span:last-child');
   if (btn) btn.innerHTML = '차단 현황' + (pending ? '<span class="dot">' + pending + '</span>' : '');
+  /* 소화전 고장: 아직 수리완료가 아닌 건수 */
+  var fs = hydrants().filter(function (f) { return f.status !== 'fixed'; }).length;
+  var fbtn = document.querySelector('.nav-btn[data-tab="faults"] span:last-child');
+  if (fbtn) fbtn.innerHTML = '소화전 고장' + (fs ? '<span class="dot">' + fs + '</span>' : '');
 }
 function renderBlockBanner() {
   var el = document.getElementById('blockBanner');
@@ -1651,26 +1995,552 @@ function toggleCardExpand(id) {
   render();
 }
 
-function renderLogs() {
-  var logs = (state.data.logs || []).slice();
-  var html = '';
-  var counts = { all: logs.length };
-  logs.forEach(function (l) { counts[l.action] = (counts[l.action] || 0) + 1; });
+/* ---------------- 8-1. 소화전 고장 탭 ---------------- */
+function setFaultFilter(k) {
+  state.faultFilter = (k === 'broken' || k === 'repairing' || k === 'fixed') ? k : 'all';
+  render();
+}
+function setFaultBlock(v) { state.faultBlock = v || 'all'; render(); }
+function toggleFaultDone() { state.faultDoneOpen = !state.faultDoneOpen; render(); }
+function toggleFaultExpand(id) {
+  state.expandedFaults = state.expandedFaults || {};
+  var k = String(id);
+  if (state.expandedFaults[k]) delete state.expandedFaults[k];
+  else state.expandedFaults[k] = true;
+  render();
+}
+/* 필터용 블록 목록 (고장 기록이 있는 블록만, 번호 순) */
+function faultBlockOptions() {
+  var out = [], seen = {};
+  hydrants().forEach(function (f) {
+    if (!f.block || seen[f.block]) return;
+    seen[f.block] = 1; out.push(f.block);
+  });
+  out.sort(function (a, b) {
+    var na = blockNumOf(a), nb = blockNumOf(b);
+    if (na !== null && nb !== null) return na - nb;
+    return String(a).localeCompare(String(b), 'ko');
+  });
+  return out;
+}
+function renderFaults() {
+  var all = hydrantsSorted();
+  var counts = { broken: 0, repairing: 0, fixed: 0 };
+  all.forEach(function (f) { counts[f.status] = (counts[f.status] || 0) + 1; });
 
-  if (state.logFilter !== 'all') logs = logs.filter(function (l) { return l.action === state.logFilter; });
+  /* 상단 요약: 현재 고장 · 수리중 · 수리완료 */
+  var html = '<div class="fault-strip">' +
+    '<div class="fault-stat broken"><b>' + counts.broken + '</b><span>고장</span></div>' +
+    '<div class="fault-stat repairing"><b>' + counts.repairing + '</b><span>수리중</span></div>' +
+    '<div class="fault-stat fixed"><b>' + counts.fixed + '</b><span>수리완료</span></div>' +
+    '</div>';
+
+  /* 상태 필터 */
+  var chip = function (key, label, n, cls) {
+    return '<button class="ff-chip ' + (cls || key) + (state.faultFilter === key ? ' on' : '') + '"' +
+      ' onclick="setFaultFilter(' + jsa(key) + ')">' + label + ' <b>' + n + '</b></button>';
+  };
+  html += '<div class="fault-filter">' + chip('all', '전체', all.length) +
+    chip('broken', '고장', counts.broken) + chip('repairing', '수리중', counts.repairing) +
+    chip('fixed', '수리완료', counts.fixed) + '</div>';
+
+  /* 블록 필터 (기록이 있는 블록만) */
+  var blocks = faultBlockOptions();
+  if (blocks.length > 1) {
+    html += '<div class="toolbar" style="grid-template-columns:1fr; margin-bottom:10px">' +
+      '<div class="field-inline"><label>블록</label><select onchange="setFaultBlock(this.value)">' +
+      '<option value="all"' + (state.faultBlock === 'all' ? ' selected' : '') + '>전체 블록</option>' +
+      blocks.map(function (n) {
+        return '<option value="' + esc(n) + '"' + (state.faultBlock === n ? ' selected' : '') + '>' + esc(n) + '</option>';
+      }).join('') + '</select></div></div>';
+  }
+
+  var list = all.filter(function (f) {
+    if (state.faultBlock !== 'all' && f.block !== state.faultBlock) return false;
+    if (state.faultFilter === 'all') return true;
+    return f.status === state.faultFilter;
+  });
+  var activeList = list.filter(function (f) { return f.status !== 'fixed'; });
+  var fixedList = list.filter(function (f) { return f.status === 'fixed'; });
+
+  if (!list.length) {
+    html += '<div class="empty-box">' +
+      (all.length
+        ? '선택한 조건에 해당하는 소화전이 없습니다.<br/>다른 상태·블록 필터를 확인해 보세요.'
+        : (isViewOnly()
+          ? '등록된 소화전 고장이 없습니다.<br/>조회 전용이라 새로 등록할 수는 없습니다.'
+          : '등록된 소화전 고장이 없습니다.<br/>오른쪽 아래 <b>＋ 고장 등록</b>으로 시작하세요.')) +
+      '</div>';
+    return html;
+  }
+
+  if (activeList.length) {
+    html += '<div class="section-label">🚨 고장 · 수리중 <span class="count">' + activeList.length + '건</span></div>';
+    html += activeList.map(renderFaultCard).join('');
+  } else if (state.faultFilter === 'all') {
+    html += '<div class="section-label">🚨 고장 · 수리중 <span class="count">없음</span></div>';
+  }
+
+  if (fixedList.length) {
+    var showFixed = (state.faultFilter === 'fixed') || state.faultDoneOpen;
+    html += '<div class="section-label" style="margin-top:14px; cursor:pointer" onclick="toggleFaultDone()">' +
+      '✅ 수리완료 <span class="count">' + fixedList.length + '건 · ' + (showFixed ? '접기 ▲' : '펼치기 ▼') + '</span></div>';
+    if (showFixed) html += fixedList.map(renderFaultCard).join('');
+  }
+  return html;
+}
+function renderFaultCard(f) {
+  var st = HYD_STATUS[f.status] || HYD_STATUS.broken;
+  var open = !!(state.expandedFaults && state.expandedFaults[String(f.id)]);
+  var html = '<div class="fx-card ' + f.status + (open ? ' open' : '') + '" onclick="toggleFaultExpand(' + jsa(f.id) + ')">';
+  html += '<div class="sh-head"><div class="sh-title">' +
+    '<span class="fx-num">' + esc(f.num) + '</span>' +
+    (f.block ? '<span class="fx-block">' + esc(f.block) + '</span>' : '') +
+    '</div><span class="fx-status ' + f.status + '">' + st.icon + ' ' + st.label + '</span>' +
+    '<span class="sh-caret">▾</span></div>';
+  html += '<div class="fx-reason">🛠 ' + esc(f.reason || '사유 미기재') + '</div>';
+  if (f.memo) html += '<div class="fx-memo">📝 ' + esc(f.memo) + '</div>';
+  html += '<div class="fx-by">등록 ' + esc(workerText(f.created_by_name, f.created_by_emp_no)) +
+    ' · ' + fmtShort(f.created_at) +
+    ((f.by || f.at)
+      ? '<span class="fx-chg"> · 최근 변경 ' + esc(f.by || '-') + ' ' + fmtShort(f.at) + '</span>'
+      : '') +
+    '</div>';
+
+  /* 카드에서 바로 상태 전환 */
+  if (isViewOnly()) {
+    html += '<div class="fx-locked">👁 조회 전용 — 상태를 바꾸려면 상단 안전원 칩에서 안전원을 선택하세요.</div>';
+  } else {
+    html += '<div class="fx-seg" onclick="event.stopPropagation()">' +
+      ['broken', 'repairing', 'fixed'].map(function (k) {
+        return '<button class="' + k + (f.status === k ? ' on' : '') + '"' +
+          ' onclick="setFaultStatus(' + jsa(f.id) + ', ' + jsa(k) + ')">' + HYD_STATUS[k].label + '</button>';
+      }).join('') + '</div>';
+  }
+
+  if (open) {
+    var row = function (label, val) {
+      return '<div class="dt-row"><span>' + label + '</span><b>' + esc(val || '-') + '</b></div>';
+    };
+    html += '<div class="sh-detail">' +
+      row('소화전', f.num) +
+      row('블록', f.block) +
+      row('고장 사유', f.reason) +
+      row('문제 메모', f.memo) +
+      row('등록자', workerText(f.created_by_name, f.created_by_emp_no)) +
+      row('등록 일시', fmtDateTime(f.created_at)) +
+      row('최근 변경', (f.by || '-') + (f.at ? ' · ' + fmtDateTime(f.at) : '')) +
+      '</div>';
+  }
+  /* 수정·삭제는 카드에서 바로 (조회 전용은 숨김) */
+  if (!isViewOnly()) {
+    html += '<div class="fx-foot" onclick="event.stopPropagation()">' +
+      '<button class="mini-btn" onclick="openFaultModal(' + jsa(f.id) + ')">수정</button>' +
+      '<button class="mini-btn danger" onclick="askDeleteFault(' + jsa(f.id) + ')">삭제</button>' +
+      '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/* ---------- 고장 등록 / 수정 모달 ---------- */
+function openFaultModal(id) {
+  if (!needAuth()) return;
+  var editing = id ? hydById(id) : null;
+  state.faultEditId = editing ? editing.id : '';
+  document.getElementById('fxEditId').value = state.faultEditId;
+  document.getElementById('fxTitle').textContent = editing ? '소화전 고장 수정' : '소화전 고장 등록';
+  document.getElementById('fxBlockSearch').value = '';
+  document.getElementById('fxBlockJump').value = '';
+  document.getElementById('fxBlockEmpty').style.display = 'none';
+  document.getElementById('fxNumInput').value = '';
+  document.getElementById('fxReason').value = editing ? editing.reason : '';
+  document.getElementById('fxMemo').value = editing ? editing.memo : '';
+  state.faultStatusPick = editing ? editing.status : 'broken';
+  state.faultPick = editing ? editing.num : '';
+
+  var first = sortedBlocks()[0] || null;
+  var editBlock = editing ? blockByNum(valveBlockNum(editing.num)) : null;
+  state.faultBlockPickId = editBlock ? editBlock.id : (first ? first.id : '');
+
+  document.getElementById('fxReasonQuick').innerHTML = HYD_QUICK_REASONS.map(function (r) {
+    return '<button type="button" class="pchip reason" onclick="setFaultReason(' + jsa(r) + ')">' + esc(r) + '</button>';
+  }).join('');
+  syncFaultReasonChips();
+  renderFaultStatusPick();
+  renderFaultBlockPicker();
+  renderFaultNumPicker();
+  document.getElementById('fxDelBtn').style.display = editing ? 'block' : 'none';
+  document.getElementById('fxModal').classList.add('open');
+}
+function closeFaultModal() {
+  document.getElementById('fxModal').classList.remove('open');
+}
+function faultBlockObj() {
+  var b = state.faultBlockPickId ? blockById(state.faultBlockPickId) : null;
+  if (b) return b;
+  var list = sortedBlocks();
+  return list.length ? list[0] : null;
+}
+function renderFaultBlockPicker() {
+  var grid = document.getElementById('fxBlockGrid');
+  if (!grid) return;
+  var cur = faultBlockObj();
+  grid.innerHTML = sortedBlocks().map(function (b) {
+    var on = cur && String(cur.id) === String(b.id);
+    return '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-name="' + esc(b.name) + '"' +
+      ' onclick="pickFaultBlock(' + jsa(b.id) + ')">' + esc(shortBlockLabel(b.name)) + '</button>';
+  }).join('');
+  var curEl = document.getElementById('fxCurPick');
+  if (curEl) curEl.textContent = cur ? cur.name : '블록 없음';
+  filterFaultBlockPicker();
+}
+function filterFaultBlockPicker() {
+  var el = document.getElementById('fxBlockSearch');
+  var q = (el && el.value ? el.value : '').trim().replace(/블록/g, '').replace(/\s+/g, '');
+  var btns = document.querySelectorAll('#fxBlockGrid .pchip');
+  var shown = 0;
+  btns.forEach(function (b) {
+    var t = String(b.getAttribute('data-name') || '').replace(/블록/g, '');
+    var hit = !q || t.indexOf(q) >= 0;
+    b.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  var empty = document.getElementById('fxBlockEmpty');
+  if (empty) empty.style.display = shown ? 'none' : 'block';
+}
+function jumpToFaultBlock() {
+  var input = document.getElementById('fxBlockJump');
+  var raw = String((input && input.value) || '').replace(/[^0-9]/g, '');
+  if (!raw) { toast('블록 번호를 입력해 주세요.'); return; }
+  var num = parseInt(raw, 10);
+  var hit = blockByNum(num);
+  if (!hit) { toast(num + '블록이 없습니다.'); return; }
+  document.getElementById('fxBlockSearch').value = '';
+  if (input) input.value = '';
+  state.faultBlockPickId = hit.id;
+  renderFaultBlockPicker();
+  renderFaultNumPicker();
+}
+function pickFaultBlock(id) {
+  state.faultBlockPickId = id || '';
+  var s = document.getElementById('fxBlockSearch');
+  if (s) s.value = '';
+  renderFaultBlockPicker();
+  renderFaultNumPicker();
+}
+/* -1 ~ -30 빠른 선택 칩 · 직접 입력 · 선택한 소화전 */
+function renderFaultNumPicker() {
+  var cur = faultBlockObj();
+  var num = cur ? blockNumOf(cur.name) : null;
+  var quick = document.getElementById('fxQuickSub');
+  if (quick) {
+    if (num === null) {
+      quick.innerHTML = '<span class="muted-sm">숫자 블록(예: 12블록)을 선택하면 -1 ~ -30 빠른 선택을 쓸 수 있습니다.</span>';
+    } else {
+      var h = '';
+      for (var i = 1; i <= 30; i++) {
+        var name = num + '-' + i;
+        h += '<button type="button" class="pchip' + (state.faultPick === name ? ' on' : '') + '"' +
+          ' onclick="pickFaultSub(' + i + ')">-' + i + '</button>';
+      }
+      quick.innerHTML = h;
+    }
+  }
+  var box = document.getElementById('fxPicked');
+  if (box) {
+    box.innerHTML = state.faultPick
+      ? '<span class="selchip">' + esc(state.faultPick) +
+        (hydBlockLabel(state.faultPick) ? '<i class="chip-block">' + esc(hydBlockLabel(state.faultPick)) + '</i>' : '') +
+        '<button type="button" title="선택 해제" onclick="clearFaultPick()">✕</button></span>'
+      : '<span class="muted-sm">블록과 번호를 고르면 여기에 표시됩니다.</span>';
+  }
+}
+function pickFaultSub(sub) {
+  var cur = faultBlockObj();
+  var num = cur ? blockNumOf(cur.name) : null;
+  if (num === null) { toast('숫자 블록(예: 12블록)을 선택해 주세요.'); return; }
+  state.faultPick = num + '-' + sub;
+  renderFaultNumPicker();
+}
+function applyFaultNumInput() {
+  var input = document.getElementById('fxNumInput');
+  var raw = String((input && input.value) || '').trim();
+  if (!raw) { toast('소화전 번호를 입력해 주세요.'); return; }
+  var m = raw.match(/^(\d+)\s*-\s*(\d+)$/);
+  var name = '';
+  if (m) {
+    name = parseInt(m[1], 10) + '-' + parseInt(m[2], 10);
+  } else if (/^\d+$/.test(raw)) {
+    var cur = faultBlockObj();
+    var num = cur ? blockNumOf(cur.name) : null;
+    if (num === null) { toast('숫자 블록을 먼저 선택하거나 12-3처럼 입력해 주세요.'); return; }
+    name = num + '-' + parseInt(raw, 10);
+  } else {
+    toast('1-1 형식 또는 번호만 입력해 주세요. (예: 3 또는 12-3)');
+    return;
+  }
+  state.faultPick = name;
+  var b = blockByNum(valveBlockNum(name));
+  if (b) state.faultBlockPickId = b.id;
+  if (input) input.value = '';
+  renderFaultBlockPicker();
+  renderFaultNumPicker();
+}
+function clearFaultPick() {
+  state.faultPick = '';
+  renderFaultNumPicker();
+}
+function renderFaultStatusPick() {
+  var box = document.getElementById('fxStatusPick');
+  if (!box) return;
+  box.innerHTML = ['broken', 'repairing', 'fixed'].map(function (k) {
+    return '<button type="button" class="pchip' + (state.faultStatusPick === k ? ' on' : '') + '"' +
+      ' onclick="setFaultStatusPick(' + jsa(k) + ')">' + HYD_STATUS[k].icon + ' ' + HYD_STATUS[k].label + '</button>';
+  }).join('');
+}
+function setFaultStatusPick(k) {
+  if (!HYD_STATUS[k]) return;
+  state.faultStatusPick = k;
+  renderFaultStatusPick();
+}
+function setFaultReason(r) {
+  var el = document.getElementById('fxReason');
+  if (!el) return;
+  var cur = (el.value || '').trim();
+  if (r && cur.indexOf(r) >= 0) { toast('이미 입력된 사유입니다.'); syncFaultReasonChips(); return; }
+  el.value = cur ? (cur + ' ' + r) : r;
+  syncFaultReasonChips();
+}
+function syncFaultReasonChips() {
+  var el = document.getElementById('fxReason');
+  var v = String((el && el.value) || '');
+  document.querySelectorAll('#fxReasonQuick .pchip').forEach(function (c) {
+    var t = c.textContent || '';
+    c.classList.toggle('on', !!t && v.indexOf(t) >= 0);
+  });
+}
+function hydDiffText(b, a) {
+  var parts = [];
+  if (String(b.num) !== String(a.num)) parts.push('번호 ' + b.num + ' → ' + a.num);
+  if ((b.reason || '') !== (a.reason || '')) parts.push('사유 "' + (b.reason || '-') + '" → "' + (a.reason || '-') + '"');
+  if ((b.memo || '') !== (a.memo || '')) parts.push(a.memo ? ('메모 수정: ' + a.memo) : '메모 삭제');
+  if (b.status !== a.status) {
+    parts.push((HYD_STATUS[b.status] || HYD_STATUS.broken).label + ' → ' + (HYD_STATUS[a.status] || HYD_STATUS.broken).label);
+  }
+  return parts.join(' · ');
+}
+async function saveFault() {
+  if (!needAuth()) return;
+  var a = actor();
+  var editId = document.getElementById('fxEditId').value;
+  var num = String(state.faultPick || '').trim();
+  var reason = String((document.getElementById('fxReason').value || '')).trim();
+  var memo = String((document.getElementById('fxMemo').value || '')).trim();
+  var status = HYD_STATUS[state.faultStatusPick] ? state.faultStatusPick : 'broken';
+  if (!num) { toast('소화전 번호를 선택해 주세요.'); return; }
+  if (!reason) { toast('고장 사유를 입력해 주세요.'); return; }
+
+  /* 같은 번호에 진행 중(고장·수리중) 기록이 있으면 중복 등록을 막는다 */
+  var dup = (state.data.hydrants || []).filter(function (r) {
+    if (editId && String(r.id) === String(editId)) return false;
+    if (hydNumOf(r) !== num) return false;
+    return parseHydNote(r.note).status !== 'fixed';
+  })[0];
+  if (dup) {
+    var ds = parseHydNote(dup.note).status;
+    toast(num + ' 소화전은 이미 ' + (HYD_STATUS[ds] || HYD_STATUS.broken).label + ' 상태로 등록되어 있습니다.');
+    return;
+  }
+
+  var now = nowIso();
+  var blockName = HYD_PREFIX + num;
+  try {
+    if (editId) {
+      var f = hydById(editId);
+      if (!f) throw new Error('수정할 고장 기록을 찾을 수 없습니다.');
+      var before = { num: f.num, reason: f.reason, memo: f.memo, status: f.status };
+      var after = { num: num, reason: reason, memo: memo, status: status };
+      var diff = hydDiffText(before, after);
+      if (!diff) { closeFaultModal(); toast('변경된 내용이 없습니다.'); return; }
+      var changed = (before.status !== status);
+      var note = buildHydNote(status, memo, changed ? (a.name || '') : (f.by || ''), changed ? now : (f.at || ''));
+      if (isLive()) {
+        await sbPatch('valve_shutdowns', editId, {
+          block_id: null, block_name: blockName, reason: reason, note: note, updated_at: now
+        });
+      } else {
+        var rawRow = (state.data.hydrants || []).filter(function (r) { return String(r.id) === String(editId); })[0];
+        if (rawRow) {
+          rawRow.block_id = null;
+          rawRow.block_name = blockName;
+          rawRow.reason = reason;
+          rawRow.note = note;
+          rawRow.updated_at = now;
+        }
+      }
+      await addHydLog({ id: editId, num: num, block: hydBlockLabel(num) },
+        changed ? hydKindForStatus(status) : 'edit', diff);
+      closeFaultModal();
+      if (isLive()) await loadData();
+      else { saveLocal(); render(); }
+      toast(changed ? ('상태를 ' + (HYD_STATUS[status] || HYD_STATUS.broken).label + '(으)로 바꿨습니다.') : '고장 정보를 수정했습니다.');
+      return;
+    }
+
+    /* 신규 등록 */
+    if (isLive()) {
+      var res = await sbInsert('valve_shutdowns', [{
+        block_id: null, block_name: blockName, reason: reason, shutdown_at: now,
+        note: buildHydNote(status, memo, a.name || '', now),
+        created_by_emp_no: a.emp_no || '', created_by_name: a.name || ''
+      }]);
+      var newId = (res && res[0] && res[0].id) || null;
+      if (!newId) throw new Error('고장 등록 결과를 받지 못했습니다.');
+      await addHydLog({ id: newId, num: num, block: hydBlockLabel(num) }, 'new',
+        '고장 등록 · ' + reason + (memo ? ' · 메모: ' + memo : ''));
+      closeFaultModal();
+      await loadData();
+    } else {
+      var id = uid();
+      state.data.hydrants.unshift({
+        id: id, block_id: null, block_name: blockName, reason: reason, shutdown_at: now,
+        note: buildHydNote(status, memo, a.name || '', now),
+        created_by_emp_no: a.emp_no || '', created_by_name: a.name || '',
+        created_at: now, updated_at: now
+      });
+      await addHydLog({ id: id, num: num, block: hydBlockLabel(num) }, 'new',
+        '고장 등록 · ' + reason + (memo ? ' · 메모: ' + memo : ''));
+      closeFaultModal();
+      saveLocal();
+      render();
+    }
+    toast(num + ' 소화전 고장을 등록했습니다.');
+  } catch (e) {
+    toast('저장 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+/* 수정 내역에 고장 이력 남기기 (action 은 DB CHECK 제약 안의 값만 사용) */
+async function addHydLog(target, kind, text) {
+  var a = actor();
+  var meta = HYD_LOG_KIND[kind] || HYD_LOG_KIND.edit;
+  var row = {
+    shutdown_id: kind === 'del' ? null : ((target && target.id) || null),
+    action: meta.action,
+    block_name: (target && target.block) || '',
+    valve_name: (target && target.num) || '',
+    detail: HYD_LOG_PREFIX + kind + '|' + (text || ''),
+    actor_emp_no: a.emp_no || '',
+    actor_name: a.name || '',
+    created_at: nowIso()
+  };
+  if (isLive()) {
+    await sbInsert('valve_logs', [row]);
+  } else {
+    row.id = uid();
+    state.data.logs.unshift(row);
+  }
+  return row;
+}
+/* 카드에서 바로 상태 전환 */
+async function setFaultStatus(id, status) {
+  if (!HYD_STATUS[status]) return;
+  if (!needAuth()) return;
+  var f = hydById(id);
+  if (!f) return;
+  if (f.status === status) { toast('이미 ' + HYD_STATUS[status].label + ' 상태입니다.'); return; }
+  var a = actor();
+  var now = nowIso();
+  var from = f.status;
+  var note = buildHydNote(status, f.memo, a.name || '', now);
+  try {
+    if (isLive()) {
+      await sbPatch('valve_shutdowns', id, { note: note, updated_at: now });
+    } else {
+      var rawRow = (state.data.hydrants || []).filter(function (r) { return String(r.id) === String(id); })[0];
+      if (rawRow) { rawRow.note = note; rawRow.updated_at = now; }
+    }
+    await addHydLog({ id: id, num: f.num, block: f.block }, hydKindForStatus(status),
+      (HYD_STATUS[from] || HYD_STATUS.broken).label + ' → ' + HYD_STATUS[status].label);
+    if (isLive()) await loadData();
+    else { saveLocal(); render(); }
+    toast(f.num + ' · 상태를 ' + HYD_STATUS[status].label + '(으)로 바꿨습니다.');
+  } catch (e) {
+    toast('처리 실패: ' + (e && e.message ? e.message : e));
+    render();
+  }
+}
+function askDeleteFault(id) {
+  if (!needAuth()) return;
+  var f = hydById(id);
+  if (!f) return;
+  askConfirm({
+    title: '소화전 고장 기록 삭제',
+    message: '<b>' + esc(f.num) + '</b> · ' + esc((HYD_STATUS[f.status] || HYD_STATUS.broken).label) + '<br/>' +
+      esc(f.reason || '사유 미기재') + '<br/><br/>' +
+      '이 고장 기록을 삭제합니다. 수정 내역(로그)은 남습니다.',
+    okLabel: '삭제'
+  }).then(function (ok) { if (ok) deleteFault(id); });
+}
+function askDeleteFaultFromModal() {
+  var id = document.getElementById('fxEditId').value;
+  if (!id) return;
+  var f = hydById(id);
+  if (!f) return;
+  closeFaultModal();
+  askDeleteFault(id);
+}
+async function deleteFault(id) {
+  if (!needAuth()) return;
+  var f = hydById(id);
+  if (!f) return;
+  try {
+    if (isLive()) {
+      await sbDelete('valve_shutdowns', id);
+      await addHydLog(f, 'del', '고장 기록 삭제 · ' + (HYD_STATUS[f.status] || HYD_STATUS.broken).label +
+        ' · ' + (f.reason || '사유 미기재'));
+      await loadData();
+    } else {
+      state.data.hydrants = (state.data.hydrants || []).filter(function (r) { return String(r.id) !== String(id); });
+      await addHydLog(f, 'del', '고장 기록 삭제 · ' + (HYD_STATUS[f.status] || HYD_STATUS.broken).label +
+        ' · ' + (f.reason || '사유 미기재'));
+      saveLocal();
+      render();
+    }
+    toast('소화전 고장 기록을 삭제했습니다.');
+  } catch (e) {
+    toast('삭제 실패: ' + (e && e.message ? e.message : e));
+  }
+}
+
+function renderLogs() {
+  var allLogs = (state.data.logs || []).slice();
+  var hydLogs = allLogs.filter(isHydLog);
+  var valveLogs = allLogs.filter(function (l) { return !isHydLog(l); });
+  var html = '';
+  /* 기존 차단 로그 카운트는 고장 로그를 빼고 세고, 고장은 전용 칩으로 보여 준다 */
+  var counts = { all: allLogs.length, hyd: hydLogs.length };
+  valveLogs.forEach(function (l) { counts[l.action] = (counts[l.action] || 0) + 1; });
+
+  var logs = allLogs;
+  if (state.logFilter === 'hyd') logs = hydLogs;
+  else if (state.logFilter !== 'all') {
+    logs = valveLogs.filter(function (l) { return l.action === state.logFilter; });
+  }
   if (state.logWorker !== 'all') logs = logs.filter(function (l) { return String(l.actor_name) === String(state.logWorker); });
   logs.sort(function (a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0); });
 
-  var chip = function (key, label) {
-    return '<button class="fchip' + (state.logFilter === key ? ' on' : '') + '" onclick="setLogFilter(' + jsa(key) + ')">' +
-      label + (counts[key] ? ' ' + counts[key] : '') + '</button>';
+  var chip = function (key, label, cls) {
+    return '<button class="fchip ' + (cls || '') + (state.logFilter === key ? ' on' : '') + '"' +
+      ' onclick="setLogFilter(' + jsa(key) + ')">' + label + (counts[key] ? ' ' + counts[key] : '') + '</button>';
   };
   html += '<div class="log-filter">' + chip('all', '전체') + chip('create', '차단 등록') +
-    chip('reopen', '재개방') + chip('unreopen', '취소') + chip('edit', '수정') + chip('delete', '삭제') + '</div>';
+    chip('reopen', '재개방') + chip('unreopen', '취소') + chip('edit', '수정') + chip('delete', '삭제') +
+    (hydLogs.length ? chip('hyd', '🧯 소화전 고장', 'hyd') : '') + '</div>';
 
   var workers = [];
   var seenW = {};
-  (state.data.logs || []).forEach(function (l) {
+  allLogs.forEach(function (l) {
     if (l.actor_name && !seenW[l.actor_name]) { seenW[l.actor_name] = 1; workers.push(l.actor_name); }
   });
   if (workers.length) {
@@ -1683,19 +2553,23 @@ function renderLogs() {
   }
 
   if (!logs.length) {
-    html += '<div class="empty-box">표시할 수정 내역이 없습니다.<br/>차단 등록·재개방·수정 시 자동으로 기록됩니다.</div>';
+    html += '<div class="empty-box">표시할 수정 내역이 없습니다.<br/>차단 등록·재개방·수정과 소화전 고장 등록·상태 변경 시 자동으로 기록됩니다.</div>';
     return html;
   }
   html += '<div class="section-label">🕒 수정 내역 <span class="count">' + logs.length + '건</span></div>';
   html += logs.map(function (l) {
-    var meta = ACTION_META[l.action] || { label: l.action, icon: '•' };
-    return '<div class="log-row">' +
-      '<div class="log-icon ' + esc(l.action) + '">' + meta.icon + '</div>' +
+    var hyd = isHydLog(l);
+    var hp = hyd ? parseHydLog(l) : null;
+    var meta = hyd ? hp.meta : (ACTION_META[l.action] || { label: l.action, icon: '•' });
+    var actCls = hyd ? 'hyd' : esc(l.action);
+    var detail = hyd ? hp.text : (l.detail || '');
+    return '<div class="log-row"' + (hyd ? ' data-hyd="1"' : '') + '>' +
+      '<div class="log-icon ' + actCls + '">' + meta.icon + '</div>' +
       '<div class="log-main">' +
-      '<div class="log-top"><span class="log-act ' + esc(l.action) + '">' + esc(meta.label) + '</span>' +
+      '<div class="log-top"><span class="log-act ' + actCls + '">' + esc(meta.label) + '</span>' +
       (l.block_name ? '<span class="log-block">' + esc(l.block_name) + '</span>' : '') + '</div>' +
       (l.valve_name ? '<div class="log-detail"><b>' + esc(l.valve_name) + '</b></div>' : '') +
-      '<div class="log-detail">' + esc(l.detail || '') + '</div>' +
+      '<div class="log-detail">' + esc(detail) + '</div>' +
       '<div class="log-meta"><span class="log-actor">👤 <b>' +
       esc(workerText(l.actor_name, l.actor_emp_no)) + '</b></span>' +
       '<span class="log-when">' + fmtDateTime(l.created_at) + '</span></div>' +
@@ -1798,6 +2672,7 @@ function renderSettings() {
   /* 데이터 (실시간 DB 설정 입력칸은 숨김 — DEFAULT_CFG 로 자동 연결. 연결 상태는 상단 배지로 확인) */
   html += '<div class="card"><div class="card-title">🗃️ 데이터</div>' +
     '<div class="master-row"><span class="muted-sm">차단 건</span><b>' + (d.shutdowns || []).length + '건</b></div>' +
+    '<div class="master-row"><span class="muted-sm">소화전 고장</span><b>' + (d.hydrants || []).length + '건</b></div>' +
     '<div class="master-row"><span class="muted-sm">밸브 항목</span><b>' + (d.items || []).length + '개</b></div>' +
     '<div class="master-row"><span class="muted-sm">수정 내역</span><b>' + (d.logs || []).length + '건</b></div>' +
     (isLive() ? '' : '<button class="btn-full ghost" onclick="resetDemoData()">체험 데이터 초기화</button>') +
@@ -2775,13 +3650,15 @@ function askDeleteLog(id) {
   if (!needAuth()) return;
   var log = (state.data.logs || []).filter(function (l) { return String(l.id) === String(id); })[0];
   if (!log) return;
-  var meta = ACTION_META[log.action] || { label: log.action };
+  var meta = isHydLog(log) ? parseHydLog(log).meta : (ACTION_META[log.action] || { label: log.action });
   askConfirm({
     title: '수정 내역 삭제',
     message: '<b>' + esc(meta.label) + '</b> · ' + esc(log.block_name || '') +
       (log.valve_name ? ' · ' + esc(log.valve_name) : '') + '<br/>' +
       fmtDateTime(log.created_at) + ' · ' + esc(workerText(log.actor_name, log.actor_emp_no)) + '<br/><br/>' +
-      '이 내역을 삭제할까요? (기록만 지우며 밸브 상태는 바뀌지 않습니다)',
+      (isHydLog(log)
+        ? '이 내역을 삭제할까요? (기록만 지우며 소화전 고장 상태는 바뀌지 않습니다)'
+        : '이 내역을 삭제할까요? (기록만 지우며 밸브 상태는 바뀌지 않습니다)'),
     okLabel: '삭제'
   }).then(function (ok) { if (ok) deleteLog(id); });
 }
@@ -3227,6 +4104,161 @@ var QR = (function () {
   return { build: build, encode: encode };
 })();
 
+/* ---------------- 14-1. 당겨서 새로고침 (iOS 전용) ----------------
+   · 안드로이드(갤럭시)는 브라우저 기본 당겨서 새로고침을 그대로 쓴다.
+     (커스텀 리스너·인디케이터·overscroll-behavior 모두 iOS 에서만 켠다)
+   · iOS Safari · 홈화면 PWA(standalone) 에서 화면 최상단(scrollY <= 0)이고
+     모달이 닫혀 있을 때만 동작한다.
+   ------------------------------------------------------------- */
+var PTR = {
+  THRESHOLD: 64,   /* 새로고침 발동 거리(px) */
+  MAX: 96,         /* 인디케이터가 따라 내려오는 최대 거리 */
+  DAMP: 0.6,       /* 손가락 이동량 대비 이동 비율 */
+  startY: 0, dist: 0,
+  pulling: false, active: false, refreshing: false, enabled: false
+};
+var PTR_MODALS = ['lockGate', 'authModal', 'shModal', 'fxModal', 'workerModal', 'qrModal', 'confirmModal'];
+
+/* iOS 감지: iPhone/iPad/iPod UA + iPadOS 13+ (MacIntel + 멀티터치) */
+function isIOSDevice() {
+  try {
+    var nav = (typeof navigator !== 'undefined' && navigator) ? navigator : {};
+    var ua = String(nav.userAgent || '');
+    var plat = String(nav.platform || '');
+    var touch = Number(nav.maxTouchPoints || 0);
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    if (/MacIntel/i.test(ua) && touch > 1) return true;
+    if (/MacIntel/i.test(plat) && touch > 1) return true;
+  } catch (e) {}
+  return false;
+}
+function isStandaloneApp() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator && navigator.standalone) return true;
+    if (typeof window !== 'undefined' && window.matchMedia &&
+      window.matchMedia('(display-mode: standalone)').matches) return true;
+  } catch (e) {}
+  return false;
+}
+function anyModalOpen() {
+  for (var i = 0; i < PTR_MODALS.length; i++) {
+    var el = null;
+    try { el = document.getElementById(PTR_MODALS[i]); } catch (e) { el = null; }
+    if (el && el.classList && el.classList.contains('open')) return true;
+  }
+  return false;
+}
+function pageScrollY() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.scrollY === 'number') return window.scrollY;
+    if (typeof document !== 'undefined' && document.documentElement) return Number(document.documentElement.scrollTop) || 0;
+    if (typeof document !== 'undefined' && document.body) return Number(document.body.scrollTop) || 0;
+  } catch (e) {}
+  return 0;
+}
+function ptrIndicator() { return document.getElementById('ptr'); }
+function ptrPaint() {
+  var el = ptrIndicator();
+  if (!el) return;
+  var d = PTR.dist;
+  var over = d >= PTR.THRESHOLD;
+  el.classList.add('show');
+  el.classList.toggle('ready', over);
+  el.classList.remove('refreshing');
+  el.style.marginTop = (-52 + Math.min(d, 52)) + 'px';
+  el.innerHTML = '<span class="ptr-icon">' + (over ? '⬆️' : '⬇️') + '</span><span>' +
+    (over ? '놓으면 새로고침' : '당겨서 새로고침') + '</span>';
+}
+function ptrHide() {
+  var el = ptrIndicator();
+  if (!el) return;
+  el.classList.remove('show', 'ready', 'refreshing');
+  el.style.marginTop = '';
+  el.innerHTML = '';
+}
+function ptrReset() {
+  PTR.pulling = false; PTR.active = false; PTR.dist = 0;
+  if (!PTR.refreshing) ptrHide();
+}
+function ptrTouchStart(e) {
+  if (!PTR.enabled || PTR.refreshing) return;
+  if (anyModalOpen()) return;
+  if (pageScrollY() > 0) return;
+  var t = (e && e.touches && e.touches[0]) || null;
+  if (!t) return;
+  PTR.startY = Number(t.clientY) || 0;
+  PTR.dist = 0;
+  PTR.pulling = true;
+  PTR.active = false;
+}
+function ptrTouchMove(e) {
+  if (!PTR.enabled || !PTR.pulling || PTR.refreshing) return;
+  var t = (e && e.touches && e.touches[0]) || null;
+  if (!t) return;
+  var raw = (Number(t.clientY) || 0) - PTR.startY;
+  if (raw <= 0 || pageScrollY() > 0) { ptrReset(); return; }
+  PTR.dist = Math.min(PTR.MAX, raw * PTR.DAMP);
+  PTR.active = true;
+  try { if (e && typeof e.preventDefault === 'function') e.preventDefault(); } catch (err) {}
+  ptrPaint();
+}
+function ptrTouchEnd() {
+  if (!PTR.enabled || !PTR.pulling) return;
+  PTR.pulling = false;
+  if (!PTR.active) { ptrReset(); return; }
+  if (PTR.dist >= PTR.THRESHOLD) ptrRefresh();
+  else ptrReset();
+}
+function ptrRefresh() {
+  if (PTR.refreshing) return Promise.resolve(false);
+  PTR.refreshing = true;
+  PTR.active = false;
+  var el = ptrIndicator();
+  if (el) {
+    el.classList.add('show', 'refreshing');
+    el.classList.remove('ready');
+    el.style.marginTop = '0px';
+    el.innerHTML = '<span class="ptr-spin"></span><span>새로고침 중…</span>';
+  }
+  var done = function () {
+    PTR.refreshing = false;
+    PTR.dist = 0;
+    ptrHide();
+    try { render(); } catch (e) {}
+    toast(isLive() ? '실시간 DB에서 최신 상태를 불러왔습니다.' : '화면을 새로고침했습니다.');
+    return true;
+  };
+  return Promise.resolve()
+    .then(function () { return loadData(); })
+    .catch(function () {})
+    .then(function () {
+      return new Promise(function (res) {
+        try { setTimeout(res, 420); } catch (e) { res(); }
+      });
+    })
+    .then(done, done);
+}
+function initPullToRefresh() {
+  PTR.enabled = false;
+  var ios = false;
+  try { ios = isIOSDevice(); } catch (e) { ios = false; }
+  try {
+    if (document.body && document.body.classList) {
+      if (ios) document.body.classList.add('is-ios');
+      else document.body.classList.remove('is-ios');
+    }
+  } catch (e) {}
+  if (!ios) return false;
+  PTR.enabled = true;
+  try {
+    document.addEventListener('touchstart', ptrTouchStart, { passive: true });
+    document.addEventListener('touchmove', ptrTouchMove, { passive: false });
+    document.addEventListener('touchend', ptrTouchEnd, { passive: true });
+    document.addEventListener('touchcancel', ptrTouchEnd, { passive: true });
+  } catch (e) {}
+  return true;
+}
+
 /* ---------------- 15. 시작 ---------------- */
 function initFromUrl() {
   var params = new URLSearchParams(location.search);
@@ -3242,10 +4274,15 @@ function initFromUrl() {
     state.blockParam = hit ? hit.name : name;
     state.filters.block = state.blockParam;
   }
+  /* 탭 유지: #tab= → sessionStorage → localStorage 순서로 우선순위 */
+  var wanted = '';
   try {
-    var savedTab = localStorage.getItem(LS.tab);
-    if (savedTab && ['status', 'logs', 'settings'].indexOf(savedTab) >= 0) state.tab = savedTab;
+    var hm = String(location.hash || '').match(/(?:^#|&)tab=([a-z]+)/);
+    if (hm) wanted = hm[1];
   } catch (e) {}
+  if (!wanted) { try { wanted = sessionStorage.getItem(LS.tab) || ''; } catch (e) {} }
+  if (!wanted) { try { wanted = localStorage.getItem(LS.tab) || ''; } catch (e) {} }
+  if (TABS.indexOf(wanted) >= 0) state.tab = wanted;
   try {
     var cfgRaw = localStorage.getItem(LS.cfg);
     if (cfgRaw) state.cfg = JSON.parse(cfgRaw) || { url: '', key: '' };
@@ -3256,9 +4293,8 @@ function boot() {
   restoreWorker();
   restoreViewOnly();
   initFromUrl();
-  document.querySelectorAll('.nav-btn').forEach(function (b) {
-    b.classList.toggle('active', b.dataset.tab === state.tab);
-  });
+  initPullToRefresh();   /* iOS 에서만 당겨서 새로고침 활성화 */
+  paintNav();
   // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + (안전원 또는 조회 전용)이면 바로 메인으로
   applyEntryGate();
   loadData().then(function () {
@@ -3312,7 +4348,25 @@ window.__app = {
   reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
   blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
-  toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage
+  toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage,
+  /* 소화전 고장 */
+  renderFaults: renderFaults, renderFaultCard: renderFaultCard, setFaultFilter: setFaultFilter, setFaultBlock: setFaultBlock,
+  toggleFaultDone: toggleFaultDone, toggleFaultExpand: toggleFaultExpand, hydrants: hydrants, hydrantsSorted: hydrantsSorted,
+  hydById: hydById, isHydRow: isHydRow, hydNumOf: hydNumOf, hydBlockLabel: hydBlockLabel,
+  parseHydNote: parseHydNote, buildHydNote: buildHydNote, splitHydrantData: splitHydrantData, localSnapshot: localSnapshot,
+  isHydLog: isHydLog, parseHydLog: parseHydLog, hydKindForStatus: hydKindForStatus,
+  openFaultModal: openFaultModal, closeFaultModal: closeFaultModal, saveFault: saveFault,
+  pickFaultBlock: pickFaultBlock, renderFaultBlockPicker: renderFaultBlockPicker, filterFaultBlockPicker: filterFaultBlockPicker,
+  jumpToFaultBlock: jumpToFaultBlock, renderFaultNumPicker: renderFaultNumPicker, pickFaultSub: pickFaultSub,
+  applyFaultNumInput: applyFaultNumInput, clearFaultPick: clearFaultPick,
+  renderFaultStatusPick: renderFaultStatusPick, setFaultStatusPick: setFaultStatusPick,
+  setFaultReason: setFaultReason, syncFaultReasonChips: syncFaultReasonChips, hydDiffText: hydDiffText,
+  addHydLog: addHydLog, setFaultStatus: setFaultStatus, askDeleteFault: askDeleteFault, deleteFault: deleteFault,
+  fabAction: fabAction, paintNav: paintNav,
+  /* 당겨서 새로고침 (iOS 전용) */
+  PTR: PTR, isIOSDevice: isIOSDevice, isStandaloneApp: isStandaloneApp, anyModalOpen: anyModalOpen,
+  pageScrollY: pageScrollY, ptrTouchStart: ptrTouchStart, ptrTouchMove: ptrTouchMove, ptrTouchEnd: ptrTouchEnd,
+  ptrRefresh: ptrRefresh, ptrReset: ptrReset, initPullToRefresh: initPullToRefresh, ptrPaint: ptrPaint
 };
 
 document.addEventListener('DOMContentLoaded', boot);
