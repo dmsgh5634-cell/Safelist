@@ -20,7 +20,7 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- 1. 작업자 (사번 / 이름)
+-- 1. 안전원 (사번 / 이름)
 --    · 사번(emp_no)은 선택 입력: 없으면 빈 문자열('')로 저장한다.
 --      (NOT NULL + DEFAULT '' 이므로 빈 문자열 그대로 들어가고,
 --       부분 유니크 인덱스가 ''는 중복 검사에서 제외한다)
@@ -72,7 +72,7 @@ create trigger trg_valve_blocks_updated before update on public.valve_blocks
 create table if not exists public.valve_valves (
   id          uuid primary key default gen_random_uuid(),
   block_id    uuid not null references public.valve_blocks(id) on delete cascade,
-  name        text not null,                     -- '101호 메인', '지하 1층 인입' ...
+  name        text not null,                     -- 밸브명 ('1-1', '12-3' ...) 현장에서 직접 추가
   sort_order  int  not null default 0,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
@@ -179,7 +179,7 @@ group by s.id;
 
 -- ------------------------------------------------------------
 -- 8. RLS 활성화 + 현장 QR(무로그인 anon) 사용 정책
---    · 앱 자체의 작업자 인증(사번/이름)이 1차 게이트이며,
+--    · 앱 자체의 안전원 인증(사번/이름)이 1차 게이트이며,
 --      DB 정책은 현장에서 바로 읽고 쓸 수 있도록 공개로 둔다.
 --    · 내부 규정상 DB 수준 인증이 필요하면 9번의 GRANT/정책을
 --      authenticated 전용으로 바꾸고 앱에서 Supabase Auth 를 붙이면 된다.
@@ -226,9 +226,11 @@ grant select, insert, update, delete on public.valve_logs           to anon, aut
 grant select on public.valve_shutdown_status to anon, authenticated;
 
 -- ------------------------------------------------------------
--- 10. 기본 데이터 (블록 / 블록별 밸브)
+-- 10. 기본 데이터 (블록만)
 --    · 블록은 1블록~66블록을 숫자 순(sort_order = 블록 번호)으로 기본 탑재합니다.
---    · 작업자(valve_workers)는 예시 인물을 넣지 않습니다.
+--    · 밸브(valve_valves)는 예시 데이터를 넣지 않습니다.
+--      앱의 차단 등록 모달 또는 설정 탭의 밸브 마스터 관리에서 직접 추가하세요.
+--    · 안전원(valve_workers)는 예시 인물을 넣지 않습니다.
 --      앱의 2단계 입장 화면 또는 설정 탭에서 직접 등록하세요.
 --      (이름만 입력해도 등록되며 사번은 선택입니다)
 -- ------------------------------------------------------------
@@ -237,31 +239,6 @@ select s.n::text || '블록', s.n
 from generate_series(1, 66) as s(n)
 where not exists (
   select 1 from public.valve_blocks b where lower(b.name) = lower(s.n::text || '블록')
-);
-
--- 블록별 기본 밸브 (블록명 기준 매칭, 이미 있으면 건너뜀)
-insert into public.valve_valves (block_id, name, sort_order)
-select b.id, v.valve_name, v.sort_order
-from (values
-  ('1블록', '1블록 인입 밸브',   1),
-  ('1블록', '101호 메인',        2),
-  ('1블록', '102호 메인',        3),
-  ('1블록', '옥상 1번 소화전',    4),
-  ('2블록', '2블록 인입 밸브',   1),
-  ('2블록', '201호 메인',        2),
-  ('2블록', '202호 메인',        3),
-  ('2블록', '옥상 2번 소화전',    4),
-  ('3블록', '3블록 인입 밸브',   1),
-  ('3블록', '301호 메인',        2),
-  ('3블록', '302호 메인',        3),
-  ('4블록', '4블록 인입 밸브',   1),
-  ('4블록', '401호 메인',        2),
-  ('4블록', '지하 기계실 메인',   3)
-) as v(block_name, valve_name, sort_order)
-join public.valve_blocks b on lower(b.name) = lower(v.block_name)
-where not exists (
-  select 1 from public.valve_valves vv
-  where vv.block_id = b.id and lower(vv.name) = lower(v.valve_name)
 );
 
 -- ------------------------------------------------------------

@@ -425,7 +425,7 @@
   .dt-row > b { font-weight: 600; color: #374151; word-break: keep-all; overflow-wrap: anywhere; }
   .sh-actions { display: flex; gap: 6px; margin-left: auto; }
 
-  /* ---------- 설정: 블록 · 밸브 마스터 ---------- */
+  /* ---------- 설정: 블록별 차단 현황 · 블록/밸브 목록 ---------- */
   .bm-wrap {
     max-height: 460px; overflow-y: auto; border: 1px solid var(--border);
     border-radius: 12px; padding: 2px 10px; background: #fcfdff; -webkit-overflow-scrolling: touch;
@@ -437,6 +437,18 @@
   .bk-count { font-size: 11px; color: var(--muted); font-weight: 600; }
   .bk-caret { margin-left: auto; color: #94a3b8; font-size: 11px; }
   .bk-body { padding: 0 2px 10px; }
+  /* ---------- 설정: 블록별 차단 현황 ---------- */
+  .bv-wrap { display: flex; flex-direction: column; }
+  .bv-empty {
+    text-align: center; padding: 18px 12px; color: var(--muted); font-size: 12.5px;
+    background: #fcfdff; border: 1px dashed var(--border); border-radius: 12px;
+  }
+  .bk-head .bv-count { color: var(--danger); font-weight: 800; }
+  .bvchip {
+    display: inline-flex; align-items: center;
+    background: var(--danger-soft); border: 1px solid var(--danger-line); color: #b91c1c;
+    border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 3px 9px;
+  }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .auth-who {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -510,7 +522,7 @@
 </style>
 </head>
 <body class="gate-active">
-<!-- 접속 잠금 · 2단계 입장 게이트 (비밀번호 → 작업자) -->
+<!-- 접속 잠금 · 2단계 입장 게이트 (비밀번호 → 안전원) -->
 <div id="lockGate" class="open" role="dialog" aria-modal="true" aria-label="접속 잠금">
   <div class="gate-card">
     <div class="gate-head">
@@ -541,18 +553,18 @@
       <div class="gate-note">현장 관리자에게 받은 접속 비밀번호 4자리를 입력하세요.</div>
     </div>
 
-    <!-- 2단계: 작업자 선택/입력 -->
+    <!-- 2단계: 안전원 선택/입력 -->
     <div id="gateStep2" style="display:none">
-      <div class="gate-step-label">2단계 · 작업자 선택</div>
+      <div class="gate-step-label">2단계 · 안전원 선택</div>
       <div id="gateWorkerList" class="auth-pick"></div>
       <div class="field">
         <label>이름</label>
         <input id="gateName" type="text" placeholder="이름 입력" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGateWorker();}" />
       </div>
       <div id="gateErr2" class="gate-err"></div>
-      <button class="btn-full" onclick="submitGateWorker()">이 작업자로 입장</button>
+      <button class="btn-full" onclick="submitGateWorker()">이 안전원으로 입장</button>
       <button class="btn-full ghost" onclick="enterViewOnly()">👁 조회만 하기 (읽기 전용)</button>
-      <div class="gate-note">조회만 하기로 입장하면 보기만 가능하며, 차단 등록·개방·수정·삭제는 작업자를 선택해야 합니다.</div>
+      <div class="gate-note">조회만 하기로 입장하면 보기만 가능하며, 차단 등록·개방·수정·삭제는 안전원을 선택해야 합니다.</div>
     </div>
   </div>
 </div>
@@ -584,22 +596,22 @@
   </button>
 </nav>
 
-<!-- 작업자 인증 / 전환 -->
+<!-- 안전원 인증 / 전환 -->
 <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
   <div class="modal-sheet">
     <div class="modal-title">
-      <span id="authTitle">작업자 인증</span>
+      <span id="authTitle">안전원 인증</span>
       <button class="modal-close" onclick="closeAuthModal()">✕</button>
     </div>
-    <div id="authMsg" class="modal-msg">차단 등록·재개방 등 밸브 상태 변경에는 작업자 인증이 필요합니다.</div>
+    <div id="authMsg" class="modal-msg">차단 등록·재개방 등 밸브 상태 변경에는 안전원 인증이 필요합니다.</div>
     <div id="authList" class="auth-pick"></div>
     <div class="field">
       <label>이름 직접 입력</label>
       <input id="authInput" type="text" placeholder="이름 입력" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAuth();}" />
     </div>
-    <button class="btn-full" onclick="submitAuth()">이 작업자로 시작</button>
+    <button class="btn-full" onclick="submitAuth()">이 안전원으로 시작</button>
     <button id="authLogout" class="btn-full ghost" style="display:none" onclick="lockApp()">🔒 잠금 (비밀번호부터 다시)</button>
-    <button class="btn-full ghost" onclick="closeAuthModal()">취소 (현재 작업자 유지)</button>
+    <button class="btn-full ghost" onclick="closeAuthModal()">취소 (현재 안전원 유지)</button>
   </div>
 </div>
 
@@ -634,7 +646,7 @@
       </div>
       <div id="shValveMaster" class="chip-pick"></div>
       <div class="inline-add">
-        <input id="shValveInput" type="text" placeholder="밸브명 직접 입력 (쉼표로 여러 개, 예: 2-2 또는 201호 메인)" onkeydown="if(event.key==='Enter'){event.preventDefault();addValveFromInput();}" />
+        <input id="shValveInput" type="text" placeholder="밸브명 직접 입력 (쉼표로 여러 개, 예: 2-2 또는 2-3)" onkeydown="if(event.key==='Enter'){event.preventDefault();addValveFromInput();}" />
         <button type="button" onclick="addValveFromInput()">추가</button>
       </div>
     </div>
@@ -667,11 +679,11 @@
   </div>
 </div>
 
-<!-- 작업자 등록/수정 -->
+<!-- 안전원 등록/수정 -->
 <div id="workerModal" class="modal-backdrop" onclick="if(event.target===this) closeWorkerModal()">
   <div class="modal-sheet">
     <div class="modal-title">
-      <span id="workerModalTitle">작업자 등록</span>
+      <span id="workerModalTitle">안전원 등록</span>
       <button class="modal-close" onclick="closeWorkerModal()">✕</button>
     </div>
     <input type="hidden" id="workerEditId" />
@@ -838,7 +850,7 @@ function seedData() {
   var b1 = 'blk-1', b2 = 'blk-2', b3 = 'blk-3', b4 = 'blk-4';
   var s1 = 'sd-1', s2 = 'sd-2', s3 = 'sd-3';
   return {
-    /* 작업자는 비워 둡니다. 현장에서 직접 등록(이름만으로도 가능)합니다. */
+    /* 안전원은 비워 둡니다. 현장에서 직접 등록(이름만으로도 가능)합니다. */
     workers: [],
     blocks: (function () {
       /* 1블록 ~ 66블록 기본 탑재 (숫자 순 정렬) */
@@ -846,42 +858,28 @@ function seedData() {
       for (var i = 1; i <= 66; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
       return out;
     })(),
-    valves: [
-      { id: 'v11', block_id: b1, name: '1블록 인입 밸브', sort_order: 1 },
-      { id: 'v12', block_id: b1, name: '101호 메인', sort_order: 2 },
-      { id: 'v13', block_id: b1, name: '102호 메인', sort_order: 3 },
-      { id: 'v14', block_id: b1, name: '옥상 1번 소화전', sort_order: 4 },
-      { id: 'v21', block_id: b2, name: '2블록 인입 밸브', sort_order: 1 },
-      { id: 'v22', block_id: b2, name: '201호 메인', sort_order: 2 },
-      { id: 'v23', block_id: b2, name: '202호 메인', sort_order: 3 },
-      { id: 'v24', block_id: b2, name: '옥상 2번 소화전', sort_order: 4 },
-      { id: 'v31', block_id: b3, name: '3블록 인입 밸브', sort_order: 1 },
-      { id: 'v32', block_id: b3, name: '301호 메인', sort_order: 2 },
-      { id: 'v33', block_id: b3, name: '302호 메인', sort_order: 3 },
-      { id: 'v41', block_id: b4, name: '4블록 인입 밸브', sort_order: 1 },
-      { id: 'v42', block_id: b4, name: '401호 메인', sort_order: 2 },
-      { id: 'v43', block_id: b4, name: '지하 기계실 메인', sort_order: 3 }
-    ],
+    /* 예시 밸브 시드는 두지 않습니다. 밸브는 현장에서 직접 추가합니다. */
+    valves: [],
     shutdowns: [
       { id: s1, block_id: b1, block_name: '1블록', reason: '소방 배관 수리', shutdown_at: new Date(now - 26 * H).toISOString(), note: '2시간 내 복구 예정', created_by_emp_no: '', created_by_name: '', created_at: new Date(now - 26 * H).toISOString(), updated_at: new Date(now - 26 * H).toISOString() },
       { id: s2, block_id: b3, block_name: '3블록', reason: '누수', shutdown_at: new Date(now - 5 * H).toISOString(), note: '', created_by_emp_no: '', created_by_name: '', created_at: new Date(now - 5 * H).toISOString(), updated_at: new Date(now - 5 * H).toISOString() },
       { id: s3, block_id: b2, block_name: '2블록', reason: '소방대 가압', shutdown_at: new Date(now - 50 * H).toISOString(), note: '', created_by_emp_no: '', created_by_name: '', created_at: new Date(now - 50 * H).toISOString(), updated_at: new Date(now - 20 * H).toISOString() }
     ],
     items: [
-      { id: 'si-1', shutdown_id: s1, valve_name: '1블록 인입 밸브', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
-      { id: 'si-2', shutdown_id: s1, valve_name: '101호 메인', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 },
-      { id: 'si-3', shutdown_id: s1, valve_name: '102호 메인', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 3 },
-      { id: 'si-4', shutdown_id: s2, valve_name: '3블록 인입 밸브', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
-      { id: 'si-5', shutdown_id: s2, valve_name: '301호 메인', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 },
-      { id: 'si-6', shutdown_id: s3, valve_name: '2블록 인입 밸브', reopened: true, reopened_at: new Date(now - 21 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
-      { id: 'si-7', shutdown_id: s3, valve_name: '201호 메인', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 }
+      { id: 'si-1', shutdown_id: s1, valve_name: '1-1', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
+      { id: 'si-2', shutdown_id: s1, valve_name: '1-2', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 },
+      { id: 'si-3', shutdown_id: s1, valve_name: '1-3', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 3 },
+      { id: 'si-4', shutdown_id: s2, valve_name: '3-1', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
+      { id: 'si-5', shutdown_id: s2, valve_name: '3-2', reopened: false, reopened_at: null, reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 },
+      { id: 'si-6', shutdown_id: s3, valve_name: '2-1', reopened: true, reopened_at: new Date(now - 21 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 1 },
+      { id: 'si-7', shutdown_id: s3, valve_name: '2-2', reopened: true, reopened_at: new Date(now - 20 * H).toISOString(), reopened_by_emp_no: '', reopened_by_name: '', sort_order: 2 }
     ],
     logs: [
-      { id: 'lg-1', shutdown_id: s2, action: 'create', block_name: '3블록', valve_name: '', detail: '밸브 2개 차단 등록: 3블록 인입 밸브, 301호 메인', actor_emp_no: '', actor_name: '', created_at: new Date(now - 5 * H).toISOString() },
-      { id: 'lg-2', shutdown_id: s1, action: 'reopen', block_name: '1블록', valve_name: '101호 메인', detail: '재개방 완료', actor_emp_no: '', actor_name: '', created_at: new Date(now - 20 * H).toISOString() },
-      { id: 'lg-3', shutdown_id: s3, action: 'reopen', block_name: '2블록', valve_name: '201호 메인', detail: '재개방 완료', actor_emp_no: '', actor_name: '', created_at: new Date(now - 20 * H).toISOString() },
-      { id: 'lg-4', shutdown_id: s3, action: 'create', block_name: '2블록', valve_name: '', detail: '밸브 2개 차단 등록: 2블록 인입 밸브, 201호 메인', actor_emp_no: '', actor_name: '', created_at: new Date(now - 50 * H).toISOString() },
-      { id: 'lg-5', shutdown_id: s1, action: 'create', block_name: '1블록', valve_name: '', detail: '밸브 3개 차단 등록: 1블록 인입 밸브, 101호 메인, 102호 메인', actor_emp_no: '', actor_name: '', created_at: new Date(now - 26 * H).toISOString() }
+      { id: 'lg-1', shutdown_id: s2, action: 'create', block_name: '3블록', valve_name: '', detail: '밸브 2개 차단 등록: 3-1, 3-2', actor_emp_no: '', actor_name: '', created_at: new Date(now - 5 * H).toISOString() },
+      { id: 'lg-2', shutdown_id: s1, action: 'reopen', block_name: '1블록', valve_name: '1-2', detail: '재개방 완료', actor_emp_no: '', actor_name: '', created_at: new Date(now - 20 * H).toISOString() },
+      { id: 'lg-3', shutdown_id: s3, action: 'reopen', block_name: '2블록', valve_name: '2-2', detail: '재개방 완료', actor_emp_no: '', actor_name: '', created_at: new Date(now - 20 * H).toISOString() },
+      { id: 'lg-4', shutdown_id: s3, action: 'create', block_name: '2블록', valve_name: '', detail: '밸브 2개 차단 등록: 2-1, 2-2', actor_emp_no: '', actor_name: '', created_at: new Date(now - 50 * H).toISOString() },
+      { id: 'lg-5', shutdown_id: s1, action: 'create', block_name: '1블록', valve_name: '', detail: '밸브 3개 차단 등록: 1-1, 1-2, 1-3', actor_emp_no: '', actor_name: '', created_at: new Date(now - 26 * H).toISOString() }
     ]
   };
 }
@@ -989,7 +987,7 @@ async function refresh() {
   else { saveLocal(); render(); }
 }
 
-/* ---------------- 6. 접속 잠금 게이트 · 작업자 인증 ---------------- */
+/* ---------------- 6. 접속 잠금 게이트 · 안전원 인증 ---------------- */
 function actor() { return state.authedWorker || { emp_no: '', name: '' }; }
 function workerText(name, emp) {
   if (!name && !emp) return '-';
@@ -1058,7 +1056,7 @@ function paintGateStep(step) {
   if (s2) s2.style.display = (step === 2) ? 'block' : 'none';
   var sub = document.getElementById('gateSub');
   if (sub) sub.textContent = (step === 2)
-    ? '2단계 · 작업자를 선택하거나 이름을 입력하세요'
+    ? '2단계 · 안전원을 선택하거나 이름을 입력하세요'
     : '접속 비밀번호를 입력하세요';
 }
 function setGateClass(on) {
@@ -1099,7 +1097,7 @@ function renderGateWorkers() {
     return '<button type="button" class="auth-who" onclick="pickGateWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name || '(이름 없음)') + '</span>' +
       (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</button>';
-  }).join('') : '<div class="muted-sm">등록된 작업자가 없으면 아래에 이름을 입력해 주세요.</div>';
+  }).join('') : '<div class="muted-sm">등록된 안전원이 없으면 아래에 이름을 입력해 주세요.</div>';
 }
 function gateKey(d) {
   var pw = document.getElementById('gatePass');
@@ -1119,7 +1117,7 @@ function gateClear() {
   if (pw) pw.value = '';
   gateError('gateErr', '');
 }
-/* 1단계: 접속 비밀번호 확인 → 통과하면 2단계(작업자)로 */
+/* 1단계: 접속 비밀번호 확인 → 통과하면 2단계(안전원)로 */
 function submitGatePass() {
   var pw = document.getElementById('gatePass');
   var v = String((pw && pw.value) || '').trim();
@@ -1133,7 +1131,7 @@ function submitGatePass() {
   openGate(2);
   return true;
 }
-/* 입장 공통: 작업자 저장 + 잠금 해제 유지 + 메인 화면 표시 */
+/* 입장 공통: 안전원 저장 + 잠금 해제 유지 + 메인 화면 표시 */
 function enterAs(w) {
   setWorker(w);
   setViewOnly(false);
@@ -1149,12 +1147,12 @@ function enterViewOnly() {
   setUnlocked(true);
   closeGate();
   render();
-  toast('조회 전용으로 입장했습니다. 편집하려면 상단 작업자 칩을 누르세요.');
+  toast('조회 전용으로 입장했습니다. 편집하려면 상단 안전원 칩을 누르세요.');
 }
-/* 2단계: 등록 작업자 선택 */
+/* 2단계: 등록 안전원 선택 */
 function pickGateWorker(id) {
   var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
-  if (!w) { gateError('gateErr2', '작업자를 찾을 수 없습니다.'); return; }
+  if (!w) { gateError('gateErr2', '안전원을 찾을 수 없습니다.'); return; }
   enterAs({ id: w.id, emp_no: w.emp_no || '', name: w.name });
   toast(w.name + ' 님으로 입장했습니다.');
 }
@@ -1172,7 +1170,7 @@ function submitGateWorker() {
     return true;
   }
   enterAs({ id: '', emp_no: '', name: name });
-  toast('"' + name + '" 이름으로 입장했습니다. (미등록 작업자)');
+  toast('"' + name + '" 이름으로 입장했습니다. (미등록 안전원)');
   return true;
 }
 function setWorker(w) {
@@ -1209,18 +1207,18 @@ function updateWorkerChip() {
     chip.classList.add('readonly');
   }
 }
-/* 편집 가드: 작업자가 없으면(잠금 또는 조회 전용) 편집 차단 */
+/* 편집 가드: 안전원이 없으면(잠금 또는 조회 전용) 편집 차단 */
 function needAuth() {
   if (state.authedWorker) return true;
   if (isViewOnly()) {
-    toast('조회 전용입니다. 상단 작업자 칩에서 작업자를 선택하면 편집할 수 있습니다.');
-    openAuthModal('조회 전용 상태입니다. 작업자를 선택하면 차단 등록·개방·수정·삭제가 가능합니다.');
+    toast('조회 전용입니다. 상단 안전원 칩에서 안전원을 선택하면 편집할 수 있습니다.');
+    openAuthModal('조회 전용 상태입니다. 안전원을 선택하면 차단 등록·개방·수정·삭제가 가능합니다.');
     return false;
   }
   openGate(isUnlocked() ? 2 : 1);
   return false;
 }
-/* 상단 작업자 칩 → 작업자 전환/선택 (취소하면 현재 상태 유지) */
+/* 상단 안전원 칩 → 안전원 전환/선택 (취소하면 현재 상태 유지) */
 function openAuthModal(msg) {
   if (!state.authedWorker && !state.viewOnly) { openGate(isUnlocked() ? 2 : 1); return; }
   var list = document.getElementById('authList');
@@ -1231,9 +1229,9 @@ function openAuthModal(msg) {
     return '<button type="button" class="auth-who" onclick="pickWorker(' + jsa(w.id) + ')">' +
       '<span>' + esc(w.name) + (state.authedWorker && state.authedWorker.id === w.id ? ' ✓' : '') + '</span>' +
       (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</button>';
-  }).join('') : '<div class="muted-sm">설정 탭에서 작업자를 먼저 등록하면 여기에 표시됩니다.</div>';
-  document.getElementById('authMsg').textContent = msg || '전환할 작업자를 선택하거나 이름을 입력해 주세요.';
-  document.getElementById('authTitle').textContent = state.authedWorker ? '작업자 전환' : '작업자 선택';
+  }).join('') : '<div class="muted-sm">설정 탭에서 안전원을 먼저 등록하면 여기에 표시됩니다.</div>';
+  document.getElementById('authMsg').textContent = msg || '전환할 안전원을 선택하거나 이름을 입력해 주세요.';
+  document.getElementById('authTitle').textContent = state.authedWorker ? '안전원 전환' : '안전원 선택';
   document.getElementById('authLogout').style.display = state.authedWorker ? 'block' : 'none';
   document.getElementById('authInput').value = '';
   document.getElementById('authModal').classList.add('open');
@@ -1261,11 +1259,11 @@ function submitAuth() {
   if (found) { pickWorker(found.id); return; }
   // 미등록 이름도 현장 즉시 사용 가능 (사번 없이 이름으로 기록)
   setWorker({ id: '', emp_no: '', name: val });
-  toast('"' + val + '" 이름으로 전환했습니다. (미등록 작업자)');
+  toast('"' + val + '" 이름으로 전환했습니다. (미등록 안전원)');
   document.getElementById('authModal').classList.remove('open');
   render();
 }
-/* 잠금 다시 걸기: 작업자/조회 전용 해제 + 비밀번호부터 재입장 */
+/* 잠금 다시 걸기: 안전원/조회 전용 해제 + 비밀번호부터 재입장 */
 function lockApp() {
   setWorker(null);
   setViewOnly(false);
@@ -1293,7 +1291,7 @@ function blockNumsInText(txt) {
   }
   return out;
 }
-/* 밸브명 앞의 블록 숫자 ('2-2' → 2, '201호 메인' → null) */
+/* 밸브명 앞의 블록 숫자 ('2-2' → 2, '인입 밸브' → null) */
 function valveBlockNum(valveName) {
   var m = String(valveName == null ? '' : valveName).match(/^\s*(\d+)\s*-/);
   return m ? parseInt(m[1], 10) : null;
@@ -1450,7 +1448,7 @@ function switchTab(tab) {
 /* 조회 전용 안내 */
 function renderReadonlyNote() {
   return '<div class="ro-banner">👁 <b>조회 전용</b> — 보기만 가능합니다. ' +
-    '<button onclick="openAuthModal()">작업자 선택</button> 후 차단 등록·개방·수정·삭제가 가능합니다.</div>';
+    '<button onclick="openAuthModal()">안전원 선택</button> 후 차단 등록·개방·수정·삭제가 가능합니다.</div>';
 }
 function render() {
   var main = document.getElementById('appMain');
@@ -1616,7 +1614,7 @@ function renderShutdownCard(s) {
         '<span class="vc-body">' +
         '<span class="vc-name">' + esc(it.valve_name) + '</span>' +
         (done
-          ? ('<span class="vc-by"><b>' + esc(it.reopened_by_name || '작업자 미기재') + '</b>' +
+          ? ('<span class="vc-by"><b>' + esc(it.reopened_by_name || '안전원 미기재') + '</b>' +
             '<span>' + fmtShort(it.reopened_at) + '</span></span>')
           : '') +
         '</span></label>';
@@ -1677,8 +1675,8 @@ function renderLogs() {
   });
   if (workers.length) {
     html += '<div class="toolbar" style="grid-template-columns:1fr; margin-bottom:10px">' +
-      '<div class="field-inline"><label>작업자</label><select onchange="setLogWorker(this.value)">' +
-      '<option value="all">전체 작업자</option>' +
+      '<div class="field-inline"><label>안전원</label><select onchange="setLogWorker(this.value)">' +
+      '<option value="all">전체 안전원</option>' +
       workers.map(function (w) {
         return '<option value="' + esc(w) + '"' + (state.logWorker === w ? ' selected' : '') + '>' + esc(w) + '</option>';
       }).join('') + '</select></div></div>';
@@ -1719,22 +1717,22 @@ function renderSettings() {
   var a = state.authedWorker;
   var html = '';
 
-  /* 현재 작업자 */
-  html += '<div class="card"><div class="card-title">👤 현재 작업자</div>' +
+  /* 현재 안전원 */
+  html += '<div class="card"><div class="card-title">👤 현재 안전원</div>' +
     '<div class="master-row" style="border-bottom:none; padding-top:0">' +
     '<div class="who"><b>' + (a ? esc(a.name) : (isViewOnly() ? '조회 전용 (읽기 전용)' : '잠금됨')) + '</b>' +
     (a && a.emp_no ? '<span class="emp">' + esc(a.emp_no) + '</span>' : '') + '</div>' +
     '<div class="sh-actions">' +
-    '<button class="mini-btn" onclick="openAuthModal()">' + (a ? '전환' : '작업자 선택') + '</button>' +
+    '<button class="mini-btn" onclick="openAuthModal()">' + (a ? '전환' : '안전원 선택') + '</button>' +
     '<button class="mini-btn danger" onclick="lockApp()">잠금</button>' +
     '</div></div>' +
     '<div class="muted-sm" style="margin-top:6px">' + (a
-      ? '인증 정보는 이 기기에 저장되어, 등록·개방·수정·삭제 시 작업자로 자동 기록됩니다.'
-      : '조회 전용 상태입니다. 작업자를 선택하면 차단 등록·개방·수정·삭제가 가능합니다.') + '</div>' +
+      ? '인증 정보는 이 기기에 저장되어, 등록·개방·수정·삭제 시 안전원으로 자동 기록됩니다.'
+      : '조회 전용 상태입니다. 안전원을 선택하면 차단 등록·개방·수정·삭제가 가능합니다.') + '</div>' +
     '</div>';
 
-  /* 작업자 관리 */
-  html += '<div class="card"><div class="card-title">🧑‍🚒 작업자 관리 <span class="hint">' + (d.workers || []).length + '명</span></div>';
+  /* 안전원 관리 */
+  html += '<div class="card"><div class="card-title">🧑‍🚒 안전원 관리 <span class="hint">' + (d.workers || []).length + '명</span></div>';
   html += (d.workers || []).length ? (d.workers || []).map(function (w) {
     return '<div class="master-row"><div class="who"><b>' + esc(w.name) + '</b>' +
       (w.emp_no ? '<span class="emp">' + esc(w.emp_no) + '</span>' : '') + '</div>' +
@@ -1742,13 +1740,19 @@ function renderSettings() {
       '<button class="mini-btn" onclick="openWorkerModal(' + jsa(w.id) + ')">수정</button>' +
       '<button class="mini-btn danger" onclick="askDeleteWorker(' + jsa(w.id) + ')">삭제</button>' +
       '</div></div>';
-  }).join('') : '<div class="muted-sm">등록된 작업자가 없습니다.</div>';
+  }).join('') : '<div class="muted-sm">등록된 안전원이 없습니다.</div>';
   html += '<div class="inline-add" style="margin-top:10px">' +
     '<input id="newWorkerName" type="text" placeholder="이름">' +
     '<button onclick="addWorkerInline()">추가</button></div></div>';
 
-  /* 블록·밸브 마스터 — 66개 블록도 검색·스크롤로 빠르게 */
-  html += '<div class="card"><div class="card-title">🗂️ 블록 · 밸브 마스터 <span class="hint">' + sortedBlocks().length + '블록</span></div>';
+  /* 🚧 블록별 차단 현황 — 지금 미개방(reopened === false) 밸브가 있는 블록만 실시간 집계 */
+  html += renderBlockedSummaryCard();
+
+  /* 🗂️ 블록 · 밸브 목록 관리 — 기본 접힘. 블록 추가·밸브 추가/삭제 기능은 그대로 유지 */
+  html += '<div class="card"><div class="card-title" style="cursor:pointer" onclick="toggleMasterManage()">' +
+    '<span>🗂️ 블록 · 밸브 목록 관리</span>' +
+    '<span class="hint">' + sortedBlocks().length + '블록 · 추가/삭제 <span class="bk-caret" id="masterCaret" style="margin-left:4px">▾</span></span></div>' +
+    '<div id="blockMasterManage" style="display:none">';
   html += '<div class="inline-add" style="margin-bottom:8px">' +
     '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
     '<button type="button" onclick="clearBlockSearch()">전체</button></div>';
@@ -1765,7 +1769,7 @@ function renderSettings() {
       return '<span class="vchip">' + esc(v.name) +
         '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
     }).join('') : '<span class="muted-sm">등록된 밸브가 없습니다.</span>') + '</div>';
-    html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 103호 메인)">' +
+    html += '<div class="inline-add"><input id="newValve_' + esc(b.id) + '" type="text" placeholder="밸브명 추가 (예: 12-5)">' +
       '<button onclick="addValveInline(' + jsa(b.id) + ')">추가</button></div>';
     html += '<div class="row-2" style="margin-top:8px"><button class="mini-btn danger" onclick="askDeleteBlock(' + jsa(b.id) + ')">블록 삭제</button></div>';
     html += '</div></div>';
@@ -1773,8 +1777,8 @@ function renderSettings() {
   html += '</div>';
   html += '<div id="blockEmpty" class="muted-sm" style="display:none; padding:6px 2px">일치하는 블록이 없습니다.</div>';
   html += '<div class="inline-add" style="margin-top:10px">' +
-    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 64블록)">' +
-    '<button onclick="addBlockInline()">추가</button></div></div>';
+    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 67블록)">' +
+    '<button onclick="addBlockInline()">추가</button></div></div></div>';
 
   /* QR — 전체 공용 접속 QR 1개 (링크 복사 · 크게 보기/인쇄) */
   var base = qrBase();
@@ -1791,31 +1795,137 @@ function renderSettings() {
     '</div></div></div>';
   html += '</div>';
 
-  /* Supabase */
-  html += '<div class="card"><div class="card-title">🔌 Supabase 실시간 DB</div>' +
-    (isLive()
-      ? '<div class="master-row" style="border-bottom:none; padding-top:0"><div class="who"><b style="color:var(--success)">연결 사용 중</b></div>' +
-        '<button class="mini-btn danger" onclick="disconnectDb()">연결 해제</button></div>' +
-        '<div class="muted-sm" style="margin-top:4px; word-break:break-all">' + esc(state.cfg.url) + '</div>'
-      : '<div class="muted-sm" style="margin-bottom:8px">지금은 <b>로컬 체험 모드</b>입니다. 이 기기(브라우저)에만 저장되며, 아래 URL과 Publishable/Anon Key를 넣으면 즉시 실시간 DB로 전환됩니다. (Supabase SQL Editor에서 <code>schema.sql</code> 실행 후)</div>') +
-    '<div class="field" style="margin-top:10px"><label>Project URL</label><input id="cfgUrl" type="text" placeholder="https://xxxx.supabase.co" value="' + esc(state.cfg.url) + '"></div>' +
-    '<div class="field"><label>Publishable / Anon Key</label><input id="cfgKey" type="text" placeholder="sb_publishable_... 또는 eyJ..." value="' + esc(state.cfg.key) + '"></div>' +
-    '<div class="row-2"><button class="btn" onclick="testDb()">연결 확인</button>' +
-    '<button class="btn primary" onclick="saveConfig()">저장 · 연결</button></div>' +
-    (state.liveError ? '<div class="muted-sm" style="color:var(--danger); margin-top:8px; word-break:break-all">오류: ' + esc(state.liveError) + '</div>' : '') +
-    '</div>';
-
-  /* 데이터 */
+  /* 데이터 (실시간 DB 설정 입력칸은 숨김 — DEFAULT_CFG 로 자동 연결. 연결 상태는 상단 배지로 확인) */
   html += '<div class="card"><div class="card-title">🗃️ 데이터</div>' +
     '<div class="master-row"><span class="muted-sm">차단 건</span><b>' + (d.shutdowns || []).length + '건</b></div>' +
     '<div class="master-row"><span class="muted-sm">밸브 항목</span><b>' + (d.items || []).length + '개</b></div>' +
     '<div class="master-row"><span class="muted-sm">수정 내역</span><b>' + (d.logs || []).length + '건</b></div>' +
     (isLive() ? '' : '<button class="btn-full ghost" onclick="resetDemoData()">체험 데이터 초기화</button>') +
+    (state.liveError ? '<div class="muted-sm" style="color:var(--danger); margin-top:8px; word-break:break-all">DB 오류: ' + esc(state.liveError) + '</div>' : '') +
     '<div class="muted-sm" style="margin-top:8px">QR 주소: ' + esc(qrBase()) + '</div>' +
     '</div>';
 
   html += '<div class="muted-sm" style="text-align:center; padding:6px 0 18px">소화전 블록 밸브 개폐 관리 · 단일 HTML 앱<br/>v1.0 초안</div>';
   return html;
+}
+
+/* 설정 탭: 블록별 차단 현황 — 현재 미개방 밸브를 블록별로 묶어 집계 */
+/* 자연 정렬: '2-2' < '2-9' < '2-10', '1-1' < '1-10' */
+function cmpNatural(a, b) {
+  var sa = String(a == null ? '' : a), sb = String(b == null ? '' : b);
+  var pa = sa.match(/\d+|\D+/g) || [], pb = sb.match(/\d+|\D+/g) || [];
+  var n = Math.min(pa.length, pb.length);
+  for (var i = 0; i < n; i++) {
+    var x = pa[i], y = pb[i];
+    var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    if (nx && ny) {
+      var d = parseInt(x, 10) - parseInt(y, 10);
+      if (d !== 0) return d;
+    } else if (x !== y) {
+      return x.localeCompare(y, 'ko');
+    }
+  }
+  if (pa.length !== pb.length) return pa.length - pb.length;
+  return sa.localeCompare(sb, 'ko');
+}
+/* valve_shutdown_items 중 reopened === false 만 블록별로 묶는다.
+   항목에는 block_id 가 없으므로 ① 밸브명 앞자리('2-2' → 2블록)
+   ② 밸브 마스터의 소속 블록 ③ 차단 건의 block_name 순서로 소속을 정한다. */
+function blockedBlockGroups() {
+  var groups = [], byKey = {};
+  var masterByName = {};
+  (state.data.valves || []).forEach(function (v) {
+    var k = String((v && v.name) == null ? '' : v.name).trim();
+    if (k && !masterByName[k]) masterByName[k] = v;
+  });
+  (state.data.items || []).forEach(function (it) {
+    if (!it || it.reopened) return;
+    var vname = String(it.valve_name == null ? '' : it.valve_name).trim();
+    if (!vname) return;
+    var sd = shutdownById(it.shutdown_id);
+    var num = valveBlockNum(vname);
+    var blk = (num !== null) ? blockByNum(num) : null;
+    if (!blk) {
+      var mv = masterByName[vname];
+      if (mv) blk = blockById(mv.block_id);
+    }
+    if (!blk && sd && sd.block_name) blk = blockByName(sd.block_name);
+    if (!blk && sd && sd.block_id) blk = blockById(sd.block_id);
+    var key, name;
+    if (blk) {
+      key = 'b:' + blk.id;
+      name = String(blk.name || '');
+      num = blockNumOf(name);
+    } else if (num !== null) {
+      key = 'n:' + num;
+      name = num + '블록';
+    } else {
+      key = 'x:' + String((sd && sd.block_name) || '');
+      name = String((sd && sd.block_name) || '기타');
+    }
+    if (!byKey[key]) {
+      byKey[key] = { key: key, name: name, num: num, blockId: blk ? blk.id : '', valves: [], seen: {} };
+      groups.push(byKey[key]);
+    }
+    if (!byKey[key].seen[vname]) {
+      byKey[key].seen[vname] = 1;
+      byKey[key].valves.push(vname);
+    }
+  });
+  groups.forEach(function (g) { g.valves.sort(cmpNatural); delete g.seen; });
+  groups.sort(function (a, b) {
+    var na = (a.num === null || a.num === undefined) ? 999999 : a.num;
+    var nb = (b.num === null || b.num === undefined) ? 999999 : b.num;
+    if (na !== nb) return na - nb;
+    return String(a.name).localeCompare(String(b.name), 'ko');
+  });
+  return groups;
+}
+/* 설정 탭: 현재 차단 중인 블록 요약 카드 (미개방 밸브 1개 이상인 블록만 노출) */
+function renderBlockedSummaryCard() {
+  var groups = blockedBlockGroups();
+  var total = groups.reduce(function (sum, g) { return sum + g.valves.length; }, 0);
+  var html = '<div class="card"><div class="card-title">🚧 블록별 차단 현황 <span class="hint">' +
+    (groups.length ? (groups.length + '개 블록 · ' + total + '개 밸브 차단 중') : '차단 없음') +
+    '</span></div>';
+  if (!groups.length) {
+    html += '<div class="bv-empty">현재 차단된 블록이 없습니다</div></div>';
+    return html;
+  }
+  html += '<div class="bv-wrap" id="blockedSummary">';
+  groups.forEach(function (g, gi) {
+    html += '<div class="bk-row" data-name="' + esc(g.name) + '">' +
+      '<button type="button" class="bk-head" aria-expanded="false" onclick="toggleBlockedBody(' + gi + ')">' +
+      '<span class="bk-name">' + esc(g.name) + '</span>' +
+      '<span class="bk-count bv-count">총 ' + g.valves.length + '개 차단됨</span>' +
+      '<span class="bk-caret" id="bvCaret_' + gi + '">▾</span></button>' +
+      '<div class="bk-body" id="bvBody_' + gi + '" style="display:none">' +
+      '<div class="valve-chips" style="margin-bottom:0">' + g.valves.map(function (n) {
+        return '<span class="bvchip">' + esc(n) + '</span>';
+      }).join('') + '</div></div></div>';
+  });
+  html += '</div></div>';
+  return html;
+}
+/* 차단 현황 블록 펼치기/접기 */
+function toggleBlockedBody(idx) {
+  var el = document.getElementById('bvBody_' + idx);
+  if (!el) return;
+  var open = (el.style.display === 'none');
+  el.style.display = open ? 'block' : 'none';
+  var c = document.getElementById('bvCaret_' + idx);
+  if (c) c.textContent = open ? '▴' : '▾';
+  var btn = el.parentNode ? el.parentNode.querySelector('.bk-head') : null;
+  if (btn && btn.setAttribute) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+/* 블록 · 밸브 목록 관리 접기/펼치기 */
+function toggleMasterManage() {
+  var el = document.getElementById('blockMasterManage');
+  if (!el) return;
+  var open = (el.style.display === 'none');
+  el.style.display = open ? 'block' : 'none';
+  var c = document.getElementById('masterCaret');
+  if (c) c.textContent = open ? '▴' : '▾';
 }
 
 /* 설정 탭: 블록 마스터 검색·펼치기 */
@@ -2696,7 +2806,7 @@ function openWorkerModal(id) {
   if (!needAuth()) return;
   var w = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
   document.getElementById('workerEditId').value = w ? w.id : '';
-  document.getElementById('workerModalTitle').textContent = w ? '작업자 수정' : '작업자 등록';
+  document.getElementById('workerModalTitle').textContent = w ? '안전원 수정' : '안전원 등록';
   document.getElementById('workerName').value = w ? (w.name || '') : '';
   document.getElementById('workerModal').classList.add('open');
 }
@@ -2711,8 +2821,8 @@ async function saveWorker() {
     if (id && String(w.id) === String(id)) return false;
     return String(w.name || '').toLowerCase() === name.toLowerCase();
   })[0];
-  if (dup) { toast('같은 이름의 작업자가 이미 있습니다.'); return; }
-  // 사번은 더 이상 입력받지 않는다. 기존 작업자의 사번 값은 수정 시 그대로 보존한다.
+  if (dup) { toast('같은 이름의 안전원이 이미 있습니다.'); return; }
+  // 사번은 더 이상 입력받지 않는다. 기존 안전원의 사번 값은 수정 시 그대로 보존한다.
   var prev = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
   var emp = prev ? String(prev.emp_no || '') : '';
   var row = { emp_no: emp, name: name };
@@ -2731,12 +2841,12 @@ async function saveWorker() {
       saveLocal();
       render();
     }
-    // 내 작업자 정보를 수정한 경우 현재 작업자도 갱신
+    // 내 안전원 정보를 수정한 경우 현재 안전원도 갱신
     if (id && state.authedWorker && String(state.authedWorker.id) === String(id)) {
       setWorker({ id: id, emp_no: emp || '', name: name });
     }
     closeWorkerModal();
-    toast('작업자 정보를 저장했습니다.');
+    toast('안전원 정보를 저장했습니다.');
   } catch (e) { toast('저장 실패: ' + (e && e.message ? e.message : e)); }
 }
 function addWorkerInline() {
@@ -2744,7 +2854,7 @@ function addWorkerInline() {
   document.getElementById('workerEditId').value = '';
   document.getElementById('workerName').value = (document.getElementById('newWorkerName').value || '').trim();
   if (!document.getElementById('workerName').value) { toast('이름을 입력해 주세요.'); return; }
-  document.getElementById('workerModalTitle').textContent = '작업자 등록';
+  document.getElementById('workerModalTitle').textContent = '안전원 등록';
   saveWorker();
 }
 function askDeleteWorker(id) {
@@ -2752,9 +2862,9 @@ function askDeleteWorker(id) {
   var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
   if (!w) return;
   askConfirm({
-    title: '작업자 삭제',
+    title: '안전원 삭제',
     message: '<b>' + esc(w.name) + '</b>' + (w.emp_no ? ' (' + esc(w.emp_no) + ')' : '') +
-      '<br/><br/>작업자 목록에서 삭제합니다. 이미 기록된 이력은 그대로 남습니다.',
+      '<br/><br/>안전원 목록에서 삭제합니다. 이미 기록된 이력은 그대로 남습니다.',
     okLabel: '삭제'
   }).then(function (ok) { if (ok) deleteWorker(id); });
 }
@@ -2765,7 +2875,7 @@ async function deleteWorker(id) {
       state.data.workers = state.data.workers.filter(function (w) { return String(w.id) !== String(id); });
       saveLocal(); render();
     }
-    toast('작업자를 삭제했습니다.');
+    toast('안전원을 삭제했습니다.');
   } catch (e) { toast('삭제 실패: ' + (e && e.message ? e.message : e)); }
 }
 async function addBlockInline() {
@@ -2852,9 +2962,10 @@ async function deleteValve(id) {
 
 /* ---------------- 13. Supabase 연결 설정 ---------------- */
 function readCfgInputs() {
+  var u = document.getElementById('cfgUrl'), k = document.getElementById('cfgKey');
   return {
-    url: (document.getElementById('cfgUrl').value || '').trim(),
-    key: (document.getElementById('cfgKey').value || '').trim()
+    url: (u && u.value ? String(u.value) : '').trim(),
+    key: (k && k.value ? String(k.value) : '').trim()
   };
 }
 function persistCfg(cfg) {
@@ -3148,7 +3259,7 @@ function boot() {
   document.querySelectorAll('.nav-btn').forEach(function (b) {
     b.classList.toggle('active', b.dataset.tab === state.tab);
   });
-  // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + (작업자 또는 조회 전용)이면 바로 메인으로
+  // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + (안전원 또는 조회 전용)이면 바로 메인으로
   applyEntryGate();
   loadData().then(function () {
     applyEntryGate();
@@ -3156,8 +3267,8 @@ function boot() {
 }
 /* 페이지 진입 시 상태에 따라 게이트 단계 결정
    - 잠금 해제 안 됨 → 1단계(비밀번호)
-   - 잠금 해제됨 + 작업자/조회 전용 없음 → 2단계(작업자 또는 조회만 하기)
-   - 잠금 해제됨 + 작업자 있음 → 메인 화면(전체 기능)
+   - 잠금 해제됨 + 안전원/조회 전용 없음 → 2단계(안전원 또는 조회만 하기)
+   - 잠금 해제됨 + 안전원 있음 → 메인 화면(전체 기능)
    - 잠금 해제됨 + 조회 전용 → 메인 화면(읽기 전용)   */
 function applyEntryGate() {
   if (!isUnlocked()) { state.viewOnly = false; openGate(1); return; }
@@ -3199,7 +3310,9 @@ window.__app = {
   parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
   planValveSync: planValveSync, uniqueNames: uniqueNames, syncReasonChips: syncReasonChips,
   reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
-  renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand
+  renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
+  blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
+  toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage
 };
 
 document.addEventListener('DOMContentLoaded', boot);
