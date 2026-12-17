@@ -836,7 +836,7 @@
     </div>
     <div class="field">
       <label>차단 사유</label>
-      <div id="shReasonQuick" class="chip-pick"></div>
+      <div id="shReasonQuick" class="chip-pick reason-quick" style="display:none"></div>
       <input id="shReason" type="text" placeholder="예: 소방 배관 수리" oninput="syncReasonChips()" />
     </div>
     <div class="range-row">
@@ -965,6 +965,8 @@ var LS = {
   unlock: 'vl_unlock',
   view: 'vl_view',
   vendors: 'vl_vendors',
+  blockReasons: 'vl_block_reasons',              /* 이 기기에서 저장한 차단 사유 캐시 */
+  blockReasonsDismissed: 'vl_block_reasons_dismissed',  /* ×로 추천에서 뺀 차단 사유 */
   faultReasons: 'vl_fault_reasons',              /* 이 기기에서 저장한 고장 사유 캐시 */
   faultReasonsDismissed: 'vl_fault_reasons_dismissed'  /* ×로 추천에서 뺀 고장 사유 */
 };
@@ -980,7 +982,8 @@ var DEFAULT_CFG = {
   key: 'sb_publishable_11c-p7LoDUpecSNo_I10nA_2zm57YzY'
 };
 
-var QUICK_REASONS = ['소방 배관 수리', '누수', '소방대 가압', '오작동 점검', '배관 교체', '밸브 교체'];
+/* 차단 사유 기본 예시 칩은 두지 않습니다.
+   사용자가 직접 입력해 저장한 사유만 빠른 선택 칩으로 모입니다(blockReasonList 참고). */
 
 var ACTION_META = {
   create:   { label: '차단 등록', icon: '🚧' },
@@ -3156,12 +3159,10 @@ function openShutdownModal(id) {
   }
 
   var quick = document.getElementById('shReasonQuick');
-  quick.innerHTML = QUICK_REASONS.map(function (r) {
-    return '<button type="button" class="pchip reason" onclick="setReason(' + jsa(r) + ')">' + esc(r) + '</button>';
-  }).join('');
+  if (quick) { quick.innerHTML = ''; quick.style.display = 'none'; }
   document.getElementById('shReason').value = editing ? (editing.reason || '') : '';
   state.reasonAuto = '';
-  syncReasonChips();
+  renderBlockReasonQuick();
   var editingNote = parseNote(editing ? editing.note : '');
   document.getElementById('shNote').value = editingNote.memo;
   document.getElementById('shVendor').value = editingNote.vendor;
@@ -3543,6 +3544,181 @@ function setReason(r) {
   syncReasonChips();
 }
 
+/* ---------- 차단 사유 빠른 선택 칩 (자동 저장 · × 삭제) ----------
+   · 기본 예시 칩은 없다. 저장된 차단 기록(state.data.shutdowns)의 사유와
+     이 기기 캐시(vl_block_reasons)를 최신 사용 순으로 합쳐 보여 준다.
+   · 이력에는 앞에 자동 채워진 블록명('1블록 ', '30블록 ')과 앞뒤·연속 공백,
+     붙여 넣어 중복된 같은 문구를 걷어낸 사유 본문만 남긴다.
+     (블록명만 덜렁 남는 값·'사유 미기재' 같은 무의미한 값은 저장하지 않는다)
+   · ×로 뺀 사유는 vl_block_reasons_dismissed 에 남겨, 기존 차단 기록에서
+     다시 살아나지 않게 한다. (같은 사유를 다시 입력해 저장하면 목록에서 풀린다)
+   · ×는 추천 목록에서만 지운다. 이미 등록된 차단 카드의 사유 텍스트는 건드리지 않는다. */
+var BLOCK_REASON_CHIP_MAX = 6;      /* 모달에 보여 줄 칩 최대 개수 */
+var BLOCK_REASON_CACHE_MAX = 30;    /* 기기에 남겨 둘 최근 사유 최대 개수 */
+var BLOCK_REASON_DISMISS_MAX = 100; /* 기억해 둘 삭제 사유 최대 개수 */
+/* 사유 이력에 남길 본문만 정리한다 (순수 계산)
+   '1블록 ' · '30블록' · '1·2·3블록 외 2건' 같은 자동 채움 블록명과
+   앞뒤·연속 공백, 붙여 넣어 중복된 같은 문구를 걷어낸다.
+   정리하고 남는 내용이 없으면 '' 를 돌려 이력에 저장하지 않는다. */
+function cleanBlockReason(r) {
+  var s = String(r == null ? '' : r).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  /* ① 앞에 붙은 숫자 블록명 (1블록 / 1·2·3블록 / 1·2·3블록 외 2건) — 여러 번 겹쳐도 걷어낸다 */
+  var prev = null;
+  while (prev !== s && s) {
+    prev = s;
+    s = s.replace(/^\d+(?:\s*[·,]\s*\d+)*\s*블록(?:\s*외\s*\d+\s*건)?\s*[·,:]?\s*/, '').trim();
+  }
+  /* ② 숫자가 아닌 블록명이 앞에 붙은 경우 (등록된 블록명 기준) */
+  var names = [];
+  try {
+    names = ((typeof state !== 'undefined' && state.data && state.data.blocks) || [])
+      .map(function (b) { return String((b && b.name) || '').trim(); })
+      .filter(function (n) { return n.length > 1; });
+  } catch (e) { names = []; }
+  names.sort(function (a, b) { return b.length - a.length; });
+  prev = null;
+  while (prev !== s && s) {
+    prev = s;
+    for (var i = 0; i < names.length; i++) {
+      var nm = names[i];
+      if (s.indexOf(nm) !== 0) continue;
+      var rest = s.slice(nm.length);
+      if (!rest || /^[\s·,:]/.test(rest)) { s = rest.replace(/^[\s·,:]+/, '').trim(); break; }
+    }
+  }
+  /* ③ 앞뒤 구분자·공백 정리 */
+  s = s.replace(/^[\s·,]+/, '').replace(/[\s·,]+$/, '').trim();
+  if (!s) return '';
+  /* ④ 붙여 넣어 중복된 같은 문구는 한 번만 ('누수 누수', '소방 배관 수리 소방 배관 수리') */
+  var words = s.split(' '), uniq = [];
+  words.forEach(function (w) {
+    if (!w) return;
+    if (uniq.length && uniq[uniq.length - 1] === w) return;
+    uniq.push(w);
+  });
+  s = uniq.join(' ');
+  var again = true;
+  while (again) {
+    again = false;
+    for (var p = 1; p < s.length - 1; p++) {
+      var ch = s.charAt(p);
+      if (ch !== ' ' && ch !== '·' && ch !== ',') continue;
+      var left = s.slice(0, p).trim(), right = s.slice(p + 1).trim();
+      if (left && left === right) { s = left; again = true; break; }
+    }
+  }
+  s = s.trim();
+  if (!s || s === '사유 미기재') return '';
+  return s;
+}
+function blockReasonCacheRead() {
+  var out = [];
+  try {
+    var raw = localStorage.getItem(LS.blockReasons);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!arr || typeof arr.length !== 'number') return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      var name = String(typeof it === 'string' ? it : ((it && it.name) || ''));
+      name = cleanBlockReason(name);
+      if (!name) continue;
+      out.push({ name: name, at: Number(it && it.at) || 0 });
+    }
+  } catch (e) { return []; }
+  return out;
+}
+function blockReasonCacheWrite(list) {
+  try { localStorage.setItem(LS.blockReasons, JSON.stringify((list || []).slice(0, BLOCK_REASON_CACHE_MAX))); } catch (e) {}
+}
+function blockReasonDismissedRead() {
+  var out = [];
+  try {
+    var raw = localStorage.getItem(LS.blockReasonsDismissed);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!arr || typeof arr.length !== 'number') return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      var name = cleanBlockReason(typeof it === 'string' ? it : ((it && it.name) || ''));
+      if (name && out.indexOf(name) < 0) out.push(name);
+    }
+  } catch (e) { return []; }
+  return out;
+}
+function blockReasonDismissedWrite(list) {
+  var out = [];
+  (list || []).forEach(function (n) {
+    var name = cleanBlockReason(n);
+    if (name && out.indexOf(name) < 0) out.push(name);
+  });
+  try { localStorage.setItem(LS.blockReasonsDismissed, JSON.stringify(out.slice(-BLOCK_REASON_DISMISS_MAX))); } catch (e) {}
+}
+/* 저장에 성공한 사유를 이 기기 캐시 맨 앞으로 올리고, 삭제 목록에서는 푼다 */
+function rememberBlockReason(r) {
+  var n = cleanBlockReason(r);
+  if (!n) return;
+  blockReasonDismissedWrite(blockReasonDismissedRead().filter(function (x) { return x !== n; }));
+  var list = blockReasonCacheRead().filter(function (x) { return x.name !== n; });
+  var prevAt = 0;
+  list.forEach(function (x) { if (x.at > prevAt) prevAt = x.at; });
+  list.unshift({ name: n, at: Math.max(Date.now(), prevAt + 1) });
+  blockReasonCacheWrite(list);
+}
+/* 칩 옆 × → 추천 목록에서만 삭제 (입력칸·등록된 카드 사유는 건드리지 않음) */
+function dismissBlockReason(ev, r) {
+  if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  var n = cleanBlockReason(r);
+  if (!n) return;
+  blockReasonCacheWrite(blockReasonCacheRead().filter(function (x) { return x.name !== n; }));
+  var dis = blockReasonDismissedRead();
+  if (dis.indexOf(n) < 0) dis.push(n);
+  blockReasonDismissedWrite(dis);
+  renderBlockReasonQuick();
+  toast('추천 사유에서 뺐습니다. 등록된 차단 사유는 그대로입니다.');
+}
+/* 최신 사용 순 저장 사유 목록 (차단 기록 + 이 기기 캐시, ×로 뺀 사유 제외) */
+function blockReasonList() {
+  var map = {};
+  var dis = blockReasonDismissedRead();
+  function add(name, at) {
+    var n = cleanBlockReason(name);
+    if (!n || dis.indexOf(n) >= 0) return;
+    var prev = map[n];
+    if (!prev || at > prev.at) map[n] = { name: n, at: at || 0 };
+  }
+  var shs = (state.data && state.data.shutdowns) || [];
+  shs.forEach(function (s) {
+    if (!s) return;
+    var at = new Date(s.updated_at || s.created_at || s.shutdown_at || 0).getTime();
+    add(s.reason, isNaN(at) ? 0 : at);
+  });
+  blockReasonCacheRead().forEach(function (x) { add(x.name, x.at); });
+  var arr = [];
+  for (var k in map) {
+    if (Object.prototype.hasOwnProperty.call(map, k)) arr.push(map[k]);
+  }
+  arr.sort(function (a, b) { return (b.at - a.at) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < BLOCK_REASON_CHIP_MAX; i++) out.push(arr[i].name);
+  return out;
+}
+function renderBlockReasonQuick() {
+  var box = document.getElementById('shReasonQuick');
+  if (!box) return;
+  var list = blockReasonList();
+  if (!list.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.innerHTML = list.map(function (r) {
+    return '<span class="pchip reason rchip" data-reason="' + esc(r) + '">' +
+      '<button type="button" class="rchip-label" onclick="setReason(' + jsa(r) + ')">' + esc(r) + '</button>' +
+      '<button type="button" class="rchip-x" title="추천에서 삭제" aria-label="추천에서 삭제"' +
+      ' onclick="dismissBlockReason(event,' + jsa(r) + ')">×</button>' +
+      '</span>';
+  }).join('');
+  box.style.display = 'flex';
+  syncReasonChips();
+}
+
 /* ---------- 신규 등록: 사유 칸 첫 블록명 자동 채움 ----------
    ① 신규 등록 모달에서 사유가 비어 있으면, 제일 먼저 담은 밸브의 블록명을 채운다.
       (예: 1블록의 1-1을 담으면 '1블록' → 빠른 선택 칩을 누르면 '1블록 소방 배관 수리')
@@ -3603,10 +3779,10 @@ function autoFillReason() {
 }
 function syncReasonChips() {
   var el = document.getElementById('shReason');
-  var v = (el && el.value) || '';
-  document.querySelectorAll('#shReasonQuick .pchip').forEach(function (c) {
-    var t = c.textContent || '';
-    c.classList.toggle('on', !!t && v.indexOf(t) >= 0);
+  var v = String((el && el.value) || '');
+  document.querySelectorAll('#shReasonQuick .rchip').forEach(function (c) {
+    var t = String(c.getAttribute('data-reason') || '');
+    c.classList.toggle('on', !!t && !!v && v.indexOf(t) >= 0);
   });
 }
 
@@ -3793,6 +3969,7 @@ async function saveShutdown() {
       }
       closeShutdownModal();
       rememberVendor(vendor);
+      rememberBlockReason(reason);
       await loadData();
       var deleteLeft = false;
       if (editId && removedForCheck.length) {
@@ -3859,6 +4036,7 @@ async function saveShutdown() {
       }
       closeShutdownModal();
       rememberVendor(vendor);
+      rememberBlockReason(reason);
       saveLocal();
       render();
       toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
@@ -4815,6 +4993,9 @@ window.__app = {
   diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase,
   parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
   planValveSync: planValveSync, uniqueNames: uniqueNames, syncReasonChips: syncReasonChips,
+  cleanBlockReason: cleanBlockReason, blockReasonList: blockReasonList, renderBlockReasonQuick: renderBlockReasonQuick,
+  rememberBlockReason: rememberBlockReason, dismissBlockReason: dismissBlockReason,
+  blockReasonCacheRead: blockReasonCacheRead, blockReasonDismissedRead: blockReasonDismissedRead,
   reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
   blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
