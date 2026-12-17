@@ -279,7 +279,9 @@
   }
   .qr-item { border-top: 1px solid #f1f4f9; padding: 10px 0; display: flex; gap: 10px; align-items: center; }
   .qr-item:first-of-type { border-top: none; }
-  .qr-item canvas { width: 74px; height: 74px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0; background: #fff; image-rendering: pixelated; }
+  .qr-item canvas { width: 84px; height: 84px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0; background: #fff; image-rendering: pixelated; cursor: zoom-in; }
+  .qr-hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  #qrBig { width: 100%; max-width: 340px; height: auto; image-rendering: pixelated; border-radius: 10px; }
   .qr-info { flex: 1; min-width: 0; }
   .qr-info b { font-size: 12.5px; display: block; margin-bottom: 2px; }
   .qr-url { font-size: 10.5px; color: var(--accent); word-break: break-all; line-height: 1.35; }
@@ -474,6 +476,20 @@
     <div class="field"><label>사번</label><input id="workerEmpNo" type="text" placeholder="예: 1001" /></div>
     <div class="field"><label>이름 *</label><input id="workerName" type="text" placeholder="예: 김소방" /></div>
     <button class="btn-full" onclick="saveWorker()">저장</button>
+  </div>
+</div>
+
+<!-- QR 크게 보기 -->
+<div id="qrModal" class="modal-backdrop center-back" onclick="if(event.target===this) closeQRModal()">
+  <div class="modal-sheet center" style="max-width:420px">
+    <div class="modal-title">
+      <span id="qrModalTitle">QR</span>
+      <button class="modal-close" onclick="closeQRModal()">✕</button>
+    </div>
+    <div style="text-align:center"><canvas id="qrBig"></canvas></div>
+    <div id="qrModalUrl" class="qr-url" style="text-align:center; margin-top:8px"></div>
+    <button class="btn-full ghost" onclick="copyText(document.getElementById('qrModalUrl').textContent)">링크 복사</button>
+    <div class="muted-sm" style="text-align:center; margin-top:8px">인쇄하거나 캡처해 블록에 부착하세요.</div>
   </div>
 </div>
 
@@ -955,8 +971,8 @@ function render() {
 
   updateWorkerChip();
   renderBlockBanner();
+  renderNavDot();
   if (state.tab === 'settings') drawQRCanvases();
-  if (state.tab === 'status') renderNavDot();
 }
 function renderNavDot() {
   var all = state.data.shutdowns || [];
@@ -1215,9 +1231,10 @@ function renderSettings() {
   html += '<div class="muted-sm" style="margin-bottom:8px">아래 QR을 인쇄해 블록마다 붙이면, 스캔 즉시 해당 블록만 보이는 화면으로 열립니다.<br/>배포 주소(GitHub Pages 등)로 열었을 때 이 주소가 QR에 담깁니다.</div>';
   sortedBlocks().forEach(function (b) {
     var url = base + '?block=' + encodeURIComponent(b.name);
-    html += '<div class="qr-item"><canvas class="qr-canvas" data-qr="' + esc(url) + '"></canvas>' +
+    html += '<div class="qr-item"><canvas class="qr-canvas" data-qr="' + esc(url) + '" title="크게 보기" onclick="openQRModal(' + jsa(url) + ', ' + jsa(b.name) + ')"></canvas>' +
       '<div class="qr-info"><b>' + esc(b.name) + '</b>' +
       '<div class="qr-url">' + esc(url) + '</div>' +
+      '<div class="qr-hint">QR을 누르면 크게 볼 수 있습니다 (인쇄용)</div>' +
       '<button class="mini-btn" style="margin-top:6px" onclick="copyText(' + jsa(url) + ')">링크 복사</button></div></div>';
   });
   html += '<div class="qr-item"><div class="qr-info"><b>전체 현황</b>' +
@@ -1264,10 +1281,20 @@ function drawQRCanvases() {
     })(list[i]);
   }
 }
-function paintQR(cv, text) {
+function openQRModal(url, title) {
+  document.getElementById('qrModalTitle').textContent = '📱 ' + (title || '') + ' QR';
+  document.getElementById('qrModalUrl').textContent = url;
+  var cv = document.getElementById('qrBig');
+  try { paintQR(cv, url, 520); } catch (e) { toast('QR을 만들 수 없습니다. 링크를 복사해 주세요.'); return; }
+  document.getElementById('qrModal').classList.add('open');
+}
+function closeQRModal() {
+  document.getElementById('qrModal').classList.remove('open');
+}
+function paintQR(cv, text, target) {
   var m = QR.build(text);
   var quiet = 4;
-  var scale = Math.max(2, Math.floor(240 / (m.size + quiet * 2)));
+  var scale = Math.max(2, Math.floor((target || 240) / (m.size + quiet * 2)));
   var px = (m.size + quiet * 2) * scale;
   cv.width = px; cv.height = px;
   var ctx = cv.getContext('2d');
@@ -2160,6 +2187,7 @@ window.__app = {
   addBlockInline: addBlockInline, addValveInline: addValveInline,
   askDeleteBlock: askDeleteBlock, askDeleteValve: askDeleteValve, deleteBlock: deleteBlock, deleteValve: deleteValve,
   saveConfig: saveConfig, testDb: testDb, disconnectDb: disconnectDb, persistCfg: persistCfg,
+  openQRModal: openQRModal, closeQRModal: closeQRModal, paintQR: paintQR,
   QR: QR, seedData: seedData, saveLocal: saveLocal, readLocal: readLocal,
   itemsOf: itemsOf, valvesOfBlock: valvesOfBlock, sortedBlocks: sortedBlocks, addLog: addLog,
   diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase
