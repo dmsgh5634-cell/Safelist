@@ -438,7 +438,7 @@
 
     <!-- 1단계: 접속 비밀번호 -->
     <div id="gateStep1">
-      <input id="gatePass" class="gate-pass" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" autocomplete="off" aria-label="접속 비밀번호" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGatePass();}" />
+      <input id="gatePass" class="gate-pass" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="접속 비밀번호" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGatePass();}" />
       <div class="gate-keypad">
         <button type="button" class="gate-key" onclick="gateKey('1')">1</button>
         <button type="button" class="gate-key" onclick="gateKey('2')">2</button>
@@ -1143,7 +1143,6 @@ function lockApp() {
   var m = document.getElementById('authModal');
   if (m) m.classList.remove('open');
   openGate(1);
-  toast('잠금 상태로 돌아갔습니다.');
 }
 function logoutWorker() { lockApp(); }
 
