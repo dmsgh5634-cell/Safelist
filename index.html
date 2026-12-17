@@ -355,6 +355,13 @@
   }
   .pchip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
   .pchip.reason.on { background: #b91c1c; border-color: #b91c1c; }
+  /* 업체명 빠른 선택 칩: 업체명 입력칸 바로 아래 (기존 업체는 초록으로 강조) */
+  .vendor-quick { margin: 6px 0 0; gap: 5px; }
+  .vendor-quick .pchip {
+    font-size: 11.5px; padding: 5px 9px; border-radius: 8px; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .vendor-quick .pchip.on { background: #047857; border-color: #047857; }
   .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .selchip {
     display: inline-flex; align-items: center; gap: 5px; background: #eef2ff; border: 1px solid #c7d2fe;
@@ -637,7 +644,8 @@
     <div class="range-row">
       <div class="field">
         <label>업체명 <span class="muted-sm">(선택)</span></label>
-        <input id="shVendor" type="text" placeholder="예: 한빛소방" />
+        <input id="shVendor" type="text" placeholder="예: 한빛소방" oninput="syncVendorChips()" />
+        <div id="shVendorQuick" class="chip-pick vendor-quick" style="display:none"></div>
       </div>
       <div class="field">
         <label>업체 담당자 <span class="muted-sm">(선택)</span></label>
@@ -709,7 +717,8 @@ var LS = {
   data: 'vl_data_v1',
   cfg: 'vl_sb',
   unlock: 'vl_unlock',
-  view: 'vl_view'
+  view: 'vl_view',
+  vendors: 'vl_vendors'
 };
 
 /* 초기 접속 비밀번호 (1단계 잠금) */
@@ -1948,6 +1957,7 @@ function openShutdownModal(id) {
   document.getElementById('shDelBtn').style.display = editing ? 'block' : 'none';
   renderBlockPicker();
   renderValvePicker();
+  renderVendorQuick();
   document.getElementById('shModal').classList.add('open');
 }
 /* 담은 밸브(장바구니) 헬퍼 — 여러 블록의 밸브를 한 건에 누적 */
@@ -2229,6 +2239,94 @@ function syncReasonChips() {
     c.classList.toggle('on', !!t && v.indexOf(t) >= 0);
   });
 }
+
+/* ---------- 업체명 빠른 선택 칩 ----------
+   · 지난 차단 기록(state.shutdowns)의 업체명을 최신 사용 순으로 중복 없이 모은다.
+     → 별도 테이블·추가 쿼리 없이 모든 사용자가 같은 목록을 바로 누를 수 있다.
+   · 이 기기에서 입력해 저장한 업체명은 localStorage(vl_vendors)에 짧게 캐시해
+     DB 새로고침 전에도 바로 칩으로 보이게 한다(보조). */
+var VENDOR_CHIP_MAX = 6;      /* 모달에 보여 줄 칩 최대 개수 */
+var VENDOR_CACHE_MAX = 20;    /* 기기에 남겨 둘 최근 업체명 최대 개수 */
+function vendorCacheRead() {
+  var out = [];
+  try {
+    var raw = localStorage.getItem(LS.vendors);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!arr || typeof arr.length !== 'number') return out;
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      var name = String(typeof it === 'string' ? it : ((it && it.name) || '')).trim();
+      if (!name) continue;
+      out.push({ name: name, at: Number(it && it.at) || 0 });
+    }
+  } catch (e) { return []; }
+  return out;
+}
+function vendorCacheWrite(list) {
+  try { localStorage.setItem(LS.vendors, JSON.stringify((list || []).slice(0, VENDOR_CACHE_MAX))); } catch (e) {}
+}
+/* 저장에 성공한 업체명을 이 기기 캐시 맨 앞으로 올린다
+   (같은 밀리초에 여러 번 저장해도 순서가 뒤집히지 않게 직전 값보다 항상 크게 둔다) */
+function rememberVendor(name) {
+  var n = String(name == null ? '' : name).trim();
+  if (!n) return;
+  var list = vendorCacheRead().filter(function (x) { return x.name !== n; });
+  var prevAt = 0;
+  list.forEach(function (x) { if (x.at > prevAt) prevAt = x.at; });
+  list.unshift({ name: n, at: Math.max(Date.now(), prevAt + 1) });
+  vendorCacheWrite(list);
+}
+/* 최신 사용 순 업체명 목록 (차단 기록 + 이 기기 캐시) */
+function vendorList() {
+  var map = {};
+  function add(name, at) {
+    var n = String(name == null ? '' : name).trim();
+    if (!n) return;
+    var prev = map[n];
+    if (!prev || at > prev.at) map[n] = { name: n, at: at || 0 };
+  }
+  var shs = (state.data && state.data.shutdowns) || [];
+  shs.forEach(function (s) {
+    if (!s) return;
+    var v = parseNote(s.note).vendor;
+    var at = new Date(s.created_at || s.shutdown_at || 0).getTime();
+    add(v, isNaN(at) ? 0 : at);
+  });
+  vendorCacheRead().forEach(function (x) { add(x.name, x.at); });
+  var arr = [];
+  for (var k in map) {
+    if (Object.prototype.hasOwnProperty.call(map, k)) arr.push(map[k]);
+  }
+  arr.sort(function (a, b) { return (b.at - a.at) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < VENDOR_CHIP_MAX; i++) out.push(arr[i].name);
+  return out;
+}
+function renderVendorQuick() {
+  var box = document.getElementById('shVendorQuick');
+  if (!box) return;
+  var list = vendorList();
+  if (!list.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.innerHTML = list.map(function (v) {
+    return '<button type="button" class="pchip" data-vendor="' + esc(v) + '"' +
+      ' onclick="setVendor(' + jsa(v) + ')">' + esc(v) + '</button>';
+  }).join('');
+  box.style.display = 'flex';
+  syncVendorChips();
+}
+function setVendor(v) {
+  var el = document.getElementById('shVendor');
+  if (!el) return;
+  el.value = String(v == null ? '' : v).trim();
+  syncVendorChips();
+}
+function syncVendorChips() {
+  var el = document.getElementById('shVendor');
+  var v = String((el && el.value) || '').trim();
+  document.querySelectorAll('#shVendorQuick .pchip').forEach(function (c) {
+    c.classList.toggle('on', !!v && c.getAttribute('data-vendor') === v);
+  });
+}
 function closeShutdownModal() {
   document.getElementById('shModal').classList.remove('open');
 }
@@ -2311,6 +2409,7 @@ async function saveShutdown() {
         });
       }
       closeShutdownModal();
+      rememberVendor(vendor);
       await loadData();
       var deleteLeft = false;
       if (editId && removedForCheck.length) {
@@ -2376,6 +2475,7 @@ async function saveShutdown() {
         });
       }
       closeShutdownModal();
+      rememberVendor(vendor);
       saveLocal();
       render();
       toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
