@@ -197,9 +197,9 @@
   }
   .vc-by {
     display: block; margin-top: 2px; font-size: 9.5px; font-weight: 600;
-    color: #047857; line-height: 1.15; letter-spacing: -0.2px;
-    word-break: keep-all; overflow-wrap: anywhere;
+    color: #047857; line-height: 1.2; letter-spacing: -0.2px;
   }
+  .vc-by b, .vc-by span { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sh-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-top: 7px; padding-top: 7px; border-top: 1px solid #f1f4f9;
@@ -381,7 +381,7 @@
     font-size: 12.5px; font-weight: 700; min-width: 0; word-break: keep-all; flex: 1 1 auto;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .sh-caret { font-size: 10px; color: #94a3b8; flex-shrink: 0; transition: transform 0.15s; }
+  .sh-caret { font-size: 11px; color: #64748b; flex-shrink: 0; transition: transform 0.15s; }
   .sh-card.open .sh-caret { transform: rotate(180deg); }
   .sh-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
   .sh-vsum {
@@ -1602,8 +1602,8 @@ function renderShutdownCard(s) {
         '<span class="vc-body">' +
         '<span class="vc-name">' + esc(it.valve_name) + '</span>' +
         (done
-          ? ('<span class="vc-by">' + esc(it.reopened_by_name || '작업자 미기재') +
-            ' · ' + fmtShort(it.reopened_at) + '</span>')
+          ? ('<span class="vc-by"><b>' + esc(it.reopened_by_name || '작업자 미기재') + '</b>' +
+            '<span>' + fmtShort(it.reopened_at) + '</span></span>')
           : '') +
         '</span></label>';
     }).join('');
@@ -1915,10 +1915,17 @@ function openShutdownModal(id) {
   document.getElementById('shBlockEmpty').style.display = 'none';
   document.getElementById('shSubInput').value = '';
 
-  state.pendingValves = editing ? itemsOf(editing.id).map(function (i) {
-    var eb = entryBlockFor(i.valve_name, editing.block_name, editing.block_id);
-    return { name: i.valve_name, block: eb.block, blockId: eb.blockId };
-  }) : [];
+  state.pendingValves = [];
+  if (editing) {
+    var seenPend = {};
+    itemsOf(editing.id).forEach(function (i) {
+      var key = String(i.valve_name);
+      if (seenPend[key]) return;   /* 같은 이름의 중복 밸브는 한 번만 담는다 */
+      seenPend[key] = 1;
+      var eb = entryBlockFor(i.valve_name, editing.block_name, editing.block_id);
+      state.pendingValves.push({ name: i.valve_name, block: eb.block, blockId: eb.blockId });
+    });
+  }
   state.pickBlock = '';
   if (editing) {
     var withId = state.pendingValves.filter(function (p) { return !!p.blockId; })[0];
@@ -2035,10 +2042,10 @@ function renderValvePicker() {
   var quick = document.getElementById('shQuickSub');
   if (quick) {
     if (num === null) {
-      quick.innerHTML = '<span class="muted-sm">숫자 블록(예: 12블록)을 선택하면 -1 ~ -20 빠른 선택을 쓸 수 있습니다.</span>';
+      quick.innerHTML = '<span class="muted-sm">숫자 블록(예: 12블록)을 선택하면 -1 ~ -30 빠른 선택을 쓸 수 있습니다.</span>';
     } else {
       var h = '';
-      for (var i = 1; i <= 20; i++) {
+      for (var i = 1; i <= 30; i++) {
         h += '<button type="button" class="pchip' + (pendingHas(num + '-' + i) ? ' on' : '') +
           '" onclick="toggleSubChip(' + i + ')">-' + i + '</button>';
       }
@@ -2067,7 +2074,7 @@ function renderPendingChips() {
     var tag = (p.block && valveBlockNum(p.name) === null) ? '<i class="chip-block">' + esc(p.block) + '</i>' : '';
     return '<span class="selchip">' + esc(p.name) + tag +
       '<button type="button" title="삭제" onclick="removePendingChip(' + i + ')">✕</button></span>';
-  }).join('') : '<span class="muted-sm">아직 담은 밸브가 없습니다. 블록을 고르고 -1 ~ -20 칩이나 밸브명으로 담으세요.</span>';
+  }).join('') : '<span class="muted-sm">아직 담은 밸브가 없습니다. 블록을 고르고 -1 ~ -30 칩이나 밸브명으로 담으세요.</span>';
   var hint = document.getElementById('shCartHint');
   if (hint) {
     var sum = summarizeBlocks(list);
@@ -2088,15 +2095,23 @@ function addSubFromInput() {
   var input = document.getElementById('shSubInput');
   var raw = (input && input.value ? input.value : '').trim();
   if (!raw) { toast('서브번호를 입력해 주세요.'); return; }
-  var added = 0;
+  var added = 0, dups = [];
   raw.split(/[,\n、\s]+/).forEach(function (part) {
     var s = part.replace(/[^0-9]/g, '');
     if (!s) return;
-    if (pendingAdd(num + '-' + parseInt(s, 10), cur.name, cur.id)) added++;
+    var name = num + '-' + parseInt(s, 10);
+    if (pendingHas(name)) { dups.push(name); return; }
+    if (pendingAdd(name, cur.name, cur.id)) added++;
   });
   input.value = '';
   renderValvePicker();
-  if (!added) toast('이미 담긴 밸브입니다.');
+  if (dups.length) dupToast(dups);
+}
+/* 이미 담긴 밸브를 다시 담으려 할 때 짧게 알린다. */
+function dupToast(names) {
+  if (!names || !names.length) return;
+  var shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) : '');
+  toast('이미 담긴 밸브입니다 (' + shown + ')');
 }
 function toggleValveChip(name) {
   var cur = pickBlockObj();
@@ -2112,6 +2127,7 @@ function addValveFromInput() {
   var input = document.getElementById('shValveInput');
   var raw = (input && input.value ? input.value : '').trim();
   if (!raw) return;
+  var dups = [];
   raw.split(/[,\n、]/).forEach(function (part) {
     var n = part.trim();
     if (!n) return;
@@ -2119,13 +2135,17 @@ function addValveFromInput() {
     if (m) {
       var num = parseInt(m[1], 10), sub = parseInt(m[2], 10);
       var b = blockByNum(num);
-      pendingAdd(num + '-' + sub, b ? b.name : (num + '블록'), b ? b.id : '');
+      var name = num + '-' + sub;
+      if (pendingHas(name)) { dups.push(name); return; }
+      pendingAdd(name, b ? b.name : (num + '블록'), b ? b.id : '');
     } else {
+      if (pendingHas(n)) { dups.push(n); return; }
       pendingAdd(n, cur ? cur.name : '', cur ? cur.id : '');
     }
   });
   input.value = '';
   renderValvePicker();
+  if (dups.length) dupToast(dups);
 }
 function setReason(r) {
   document.getElementById('shReason').value = r;
@@ -2160,6 +2180,7 @@ async function saveShutdown() {
   var note = buildNote(vendor, vendorContact, memo);
   var blockId = blockIds.length === 1 ? blockIds[0] : '';
   var now = nowIso();
+  var removedForCheck = [];
 
   try {
     if (isLive()) {
@@ -2172,21 +2193,25 @@ async function saveShutdown() {
         var after = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
           vendor: vendor, vendor_contact: vendorContact, memo: memo };
         var existing = itemsOf(editId);
-        var beforeNames = existing.map(function (i) { return i.valve_name; });
-        var added = valves.filter(function (n) { return beforeNames.indexOf(n) < 0; });
-        var removed = existing.filter(function (i) { return valves.indexOf(i.valve_name) < 0; });
+        var plan = planValveSync(existing, valves);
+        var added = plan.added;
+        var removed = plan.remove;
+        var removedNames = uniqueNames(removed.map(function (r) { return r.valve_name; }));
         await sbPatch('valve_shutdowns', editId, {
           block_id: blockId || null, block_name: blockName, reason: reason,
           shutdown_at: shutdownAt, note: note, updated_at: now
         });
-        for (var i = 0; i < removed.length; i++) await sbDelete('valve_shutdown_items', removed[i].id);
+        for (var i = 0; i < removed.length; i++) {
+          if (!removed[i].id) continue;
+          await sbDelete('valve_shutdown_items', removed[i].id);
+        }
         for (var j = 0; j < added.length; j++) {
           await sbInsert('valve_shutdown_items', [{
-            shutdown_id: editId, valve_name: added[j], sort_order: beforeNames.length + j
+            shutdown_id: editId, valve_name: added[j], sort_order: plan.keep.length + j
           }]);
         }
-        var diff = diffText(before, after,
-          added, removed.map(function (r) { return r.valve_name; }));
+        removedForCheck = removed;
+        var diff = diffText(before, after, added, removedNames);
         if (diff) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff });
       } else {
         var res = await sbInsert('valve_shutdowns', [{
@@ -2206,7 +2231,15 @@ async function saveShutdown() {
       }
       closeShutdownModal();
       await loadData();
-      toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
+      var deleteLeft = false;
+      if (editId && removedForCheck.length) {
+        var leftIds = {};
+        itemsOf(editId).forEach(function (it) { leftIds[String(it.id)] = true; });
+        deleteLeft = removedForCheck.some(function (r) { return leftIds[String(r.id)]; });
+      }
+      toast(deleteLeft
+        ? '밸브 삭제가 반영되지 않았습니다. 잠시 후 새로고침해 확인해 주세요.'
+        : (editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.'));
     } else {
       if (editId) {
         var sh2 = shutdownById(editId);
@@ -2217,9 +2250,10 @@ async function saveShutdown() {
         var after2 = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
           vendor: vendor, vendor_contact: vendorContact, memo: memo };
         var exist2 = itemsOf(editId);
-        var beforeNames2 = exist2.map(function (i) { return i.valve_name; });
-        var added2 = valves.filter(function (n) { return beforeNames2.indexOf(n) < 0; });
-        var removed2 = exist2.filter(function (i) { return valves.indexOf(i.valve_name) < 0; });
+        var plan2 = planValveSync(exist2, valves);
+        var added2 = plan2.added;
+        var removed2 = plan2.remove;
+        var removedNames2 = uniqueNames(removed2.map(function (r) { return r.valve_name; }));
         sh2.block_id = blockId;
         sh2.block_name = blockName;
         sh2.reason = reason;
@@ -2232,11 +2266,10 @@ async function saveShutdown() {
         added2.forEach(function (n, idx) {
           state.data.items.push({
             id: uid(), shutdown_id: editId, valve_name: n, reopened: false, reopened_at: null,
-            reopened_by_emp_no: '', reopened_by_name: '', sort_order: beforeNames2.length + idx
+            reopened_by_emp_no: '', reopened_by_name: '', sort_order: plan2.keep.length + idx
           });
         });
-        var diff2 = diffText(before2, after2,
-          added2, removed2.map(function (r) { return r.valve_name; }));
+        var diff2 = diffText(before2, after2, added2, removedNames2);
         if (diff2) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff2 });
       } else {
         var id = uid();
@@ -2265,6 +2298,36 @@ async function saveShutdown() {
   } catch (e) {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
   }
+}
+function uniqueNames(list) {
+  var out = [];
+  (list || []).forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
+  return out;
+}
+/* 수정 저장 시 밸브 항목 동기화 계획
+   - 담은 목록에 없는 항목은 삭제
+   - 같은 이름이 중복으로 있으면 하나만 남기고 나머지 삭제 (개방된 항목 우선 보존)
+   - 담은 목록에 새로 생긴 이름은 추가 */
+function planValveSync(existing, wantedNames) {
+  var wanted = {};
+  (wantedNames || []).forEach(function (n) { wanted[String(n)] = true; });
+  var ordered = (existing || []).slice().sort(function (a, b) {
+    return ((b.reopened ? 1 : 0) - (a.reopened ? 1 : 0)) ||
+      ((a.sort_order || 0) - (b.sort_order || 0));
+  });
+  var kept = {}, keepItems = [], removeItems = [];
+  ordered.forEach(function (it) {
+    var n = String(it.valve_name);
+    if (!wanted[n] || kept[n]) { removeItems.push(it); return; }
+    kept[n] = true;
+    keepItems.push(it);
+  });
+  var added = [];
+  (wantedNames || []).forEach(function (n) {
+    var key = String(n);
+    if (!kept[key]) { kept[key] = true; added.push(n); }
+  });
+  return { keep: keepItems, remove: removeItems, added: added, keptNames: Object.keys(kept) };
 }
 function vendorLogText(vendor, vendorContact) {
   if (!vendor && !vendorContact) return '';
@@ -2947,6 +3010,7 @@ window.__app = {
   itemsOf: itemsOf, valvesOfBlock: valvesOfBlock, sortedBlocks: sortedBlocks, addLog: addLog,
   diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase,
   parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
+  planValveSync: planValveSync, uniqueNames: uniqueNames,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand
 };
 
