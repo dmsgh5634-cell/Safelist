@@ -524,6 +524,11 @@ var LS = {
   seen: 'vl_seen'
 };
 
+/* 배포 시 Supabase Project URL 과 Publishable(anon) 키를 여기에 채워 두면,
+   QR로 접속한 모든 기기가 별도 입력 없이 바로 실시간 DB에 연결됩니다.
+   (설정 탭에서 저장한 값이 있으면 그 값이 우선입니다) */
+var DEFAULT_CFG = { url: '', key: '' };
+
 var QUICK_REASONS = ['소방 배관 수리', '누수', '소방대 가압', '오작동 점검', '배관 교체', '밸브 교체'];
 
 var ACTION_META = {
@@ -2159,6 +2164,7 @@ function initFromUrl() {
   try {
     var cfgRaw = localStorage.getItem(LS.cfg);
     if (cfgRaw) state.cfg = JSON.parse(cfgRaw) || { url: '', key: '' };
+    else if (DEFAULT_CFG.url && DEFAULT_CFG.key) state.cfg = { url: DEFAULT_CFG.url, key: DEFAULT_CFG.key };
   } catch (e) {}
 }
 function boot() {
