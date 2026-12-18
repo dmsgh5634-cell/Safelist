@@ -1301,6 +1301,59 @@ function toast(msg) {
   toast._t = setTimeout(function () { el.classList.remove('show'); }, 2200);
 }
 
+/* ---------------- 1-b. 모달 열기 공통 ---------------- */
+/* 모달(시트)을 열 때 스크롤을 항상 최상단에서 시작한다.
+   - display:none → flex 로 다시 보이는 순간 브라우저가 이전 사용에서 내려 둔
+     스크롤 위치를 복원하므로, 열자마자 + 다음 프레임 + 짧은 틱(0ms·32ms·90ms)에서
+     한 번 더 0 으로 고정한다 (iOS Safari 레이아웃 반영 지연 보정). */
+function modalScrollTargets(id) {
+  var out = [];
+  try {
+    var bd = document.getElementById(id);
+    if (!bd) return out;
+    out.push(bd);
+    var inner = (typeof bd.querySelectorAll === 'function') ? bd.querySelectorAll('.modal-sheet, .gate-card') : [];
+    for (var i = 0; i < inner.length; i++) out.push(inner[i]);
+  } catch (e) {}
+  return out;
+}
+function resetModalScroll(id) {
+  var pin = function () {
+    var list = modalScrollTargets(id);
+    for (var i = 0; i < list.length; i++) {
+      try { if (typeof list[i].scrollTop === 'number') list[i].scrollTop = 0; } catch (e) {}
+    }
+  };
+  pin();
+  try { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(pin); } catch (e) {}
+  try { if (typeof setTimeout === 'function') setTimeout(pin, 0); } catch (e) {}
+  try {
+    if (typeof setTimeout === 'function') setTimeout(pin, 32);
+    if (typeof setTimeout === 'function') setTimeout(pin, 90);
+  } catch (e) {}
+}
+/* 열려는 모달 안쪽 입력칸이 포커스를 쥐고 있으면 브라우저가 그 칸을 보이려고 스크롤을 내린다.
+   (이 앱은 autofocus/focus() 를 쓰지 않지만, 남아 있는 포커스로도 밀릴 수 있어 방어한다) */
+function blurModalField(bd) {
+  try {
+    var ae = (typeof document !== 'undefined') ? document.activeElement : null;
+    if (!ae || !bd || typeof bd.contains !== 'function' || !bd.contains(ae)) return;
+    var tag = String(ae.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) {
+      if (typeof ae.blur === 'function') ae.blur();
+    }
+  } catch (e) {}
+}
+function openModalEl(id) {
+  var el = null;
+  try { el = document.getElementById(id); } catch (e) { el = null; }
+  if (!el) return null;
+  blurModalField(el);
+  el.classList.add('open');
+  resetModalScroll(id);
+  return el;
+}
+
 /* ---------------- 2. 확인 모달 ---------------- */
 var confirmCb = null;
 function askConfirm(opts) {
@@ -1311,7 +1364,7 @@ function askConfirm(opts) {
     ok.textContent = opts.okLabel || '확인';
     ok.classList.toggle('danger', opts.danger !== false);
     confirmCb = resolve;
-    document.getElementById('confirmModal').classList.add('open');
+    openModalEl('confirmModal');
   });
 }
 function resolveConfirm(v) {
@@ -1669,7 +1722,7 @@ function openGate(step) {
   if (!gate) return;
   try { syncStop(); } catch (e) {}   /* 잠금 상태: 자동 동기화·구독 중지(렌더링/간섭 없음) */
   setGateClass(true);
-  gate.classList.add('open');
+  openModalEl('lockGate');
   paintGateStep(step);
   gateError('gateErr', '');
   gateError('gateErr2', '');
@@ -1829,7 +1882,7 @@ function openAuthModal(msg) {
   document.getElementById('authTitle').textContent = state.authedWorker ? '안전원 전환' : '안전원 선택';
   document.getElementById('authLogout').style.display = state.authedWorker ? 'block' : 'none';
   document.getElementById('authInput').value = '';
-  document.getElementById('authModal').classList.add('open');
+  openModalEl('authModal');
 }
 function closeAuthModal() {
   if (!state.authedWorker && !state.viewOnly) { openGate(isUnlocked() ? 2 : 1); return; }
@@ -2649,7 +2702,7 @@ function openFaultModal(id) {
   renderFaultBlockPicker();
   renderFaultNumPicker();
   document.getElementById('fxDelBtn').style.display = editing ? 'block' : 'none';
-  document.getElementById('fxModal').classList.add('open');
+  openModalEl('fxModal');
 }
 function closeFaultModal() {
   document.getElementById('fxModal').classList.remove('open');
@@ -3486,7 +3539,7 @@ function openQRModal(url, title) {
   document.getElementById('qrModalUrl').textContent = url;
   var cv = document.getElementById('qrBig');
   try { paintQR(cv, url, 520); } catch (e) { toast('QR을 만들 수 없습니다. 링크를 복사해 주세요.'); return; }
-  document.getElementById('qrModal').classList.add('open');
+  openModalEl('qrModal');
 }
 function closeQRModal() {
   document.getElementById('qrModal').classList.remove('open');
@@ -3597,7 +3650,7 @@ function openShutdownModal(id) {
   renderBlockPicker();
   renderValvePicker();
   renderVendorQuick();
-  document.getElementById('shModal').classList.add('open');
+  openModalEl('shModal');
 }
 /* 담은 밸브(장바구니) 헬퍼 — 여러 블록의 밸브를 한 건에 누적 */
 function pendingHas(name) {
@@ -4860,7 +4913,7 @@ function openWorkerModal(id) {
   document.getElementById('workerEditId').value = w ? w.id : '';
   document.getElementById('workerModalTitle').textContent = w ? '안전원 수정' : '안전원 등록';
   document.getElementById('workerName').value = w ? (w.name || '') : '';
-  document.getElementById('workerModal').classList.add('open');
+  openModalEl('workerModal');
 }
 function closeWorkerModal() {
   document.getElementById('workerModal').classList.remove('open');
