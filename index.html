@@ -227,6 +227,8 @@
     font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer;
   }
   .mini-btn.danger { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+  /* 차단 카드 펼침: '✅ 전체 개방' — 개방(성공) 색으로 수정/삭제와 구분 */
+  .mini-btn.open-all { background: var(--success-soft); border-color: #a7f3d0; color: var(--success); }
   .mini-btn:active { filter: brightness(0.94); }
   /* 안전원 순서 ↑ ↓ — 첫/마지막 항목은 비활성 */
   .mini-btn.ord { padding: 5px 8px; min-width: 28px; font-size: 12px; }
@@ -505,6 +507,8 @@
   .creator-quick { margin: 6px 0 0; gap: 5px; }
   .creator-quick .pchip { font-size: 11.5px; padding: 5px 9px; border-radius: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sh-actions { display: flex; gap: 6px; margin-left: auto; }
+  /* 차단 카드 하단 버튼(✅ 전체 개방 · 수정 · 삭제): 좁은 화면에서 줄바꿈 허용 */
+  .sh-foot .sh-actions { flex-wrap: wrap; justify-content: flex-end; }
 
   /* ---------- 설정: 안전원 관리 (기본은 이름 목록만 · '편집'을 누르면 순서/수정/삭제) ---------- */
   .wk-head { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -2498,8 +2502,16 @@ function renderShutdownCard(s) {
     if (!items.length) html += '<div class="muted-sm" style="padding:8px 2px">등록된 밸브가 없습니다.</div>';
     html += '</div>';
     html += renderCardDetail(s, nt);
+    /* '✅ 전체 개방' 은 펼친 상세 영역 안쪽에서만, 아직 미개방 밸브가 1개 이상 있을 때만 보여 준다.
+       (접힌 요약 카드에는 노출하지 않고, 모든 밸브가 개방 완료된 건에서는 숨김) */
+    var remaining = items.filter(function (it) { return !valveIsOpen(it); });
     html += '<div class="sh-foot" onclick="event.stopPropagation()">' +
       '<span class="sh-actions">' +
+      (remaining.length
+        ? '<button class="mini-btn open-all" id="' + esc(openAllBtnId(s.id)) + '"' +
+          (saving ? ' disabled' : '') +
+          ' onclick="askOpenAllShutdown(' + jsa(s.id) + ')">✅ 전체 개방</button>'
+        : '') +
       '<button class="mini-btn" onclick="openShutdownModal(' + jsa(s.id) + ')">수정</button>' +
       '<button class="mini-btn danger" onclick="askDeleteShutdown(' + jsa(s.id) + ')">삭제</button>' +
       '</span></div>';
@@ -4572,6 +4584,83 @@ async function addLog(entry) {
   }
   return row;
 }
+/* ---------- 차단 건 전체 개방 (미개방 밸브 일괄 개방) ----------
+   · 펼친 차단 카드의 '✅ 전체 개방' 버튼 → 확인 모달 → 확인했을 때만 실행.
+   · 이 건에서 아직 개방되지 않은 밸브만 reopened=true · 개방 일시(현재 시각) · 개방자(현재 안전원)로 채운다.
+     이미 개방된 밸브는 건드리지 않는다(기존 개방 일시·개방자 보존).
+   · 연타 방지: saving 플래그 + 버튼 disabled, finally 에서 해제. */
+function openAllBtnId(id) {
+  return 'shOpenAll-' + String(id == null ? '' : id).replace(/[^A-Za-z0-9_-]/g, '_');
+}
+function openAllValvesOf(shutdownId) {
+  return itemsOf(shutdownId).filter(function (it) { return !valveIsOpen(it); });
+}
+function askOpenAllShutdown(id) {
+  if (saving) return;
+  if (!needAuth()) return;
+  var sh = shutdownById(id);
+  if (!sh) return;
+  var st = statusOf(id);
+  var remaining = openAllValvesOf(id);
+  if (!remaining.length) { toast('이미 모든 밸브가 개방 완료되었습니다.'); return; }
+  var names = remaining.map(function (it) { return it.valve_name; });
+  var kept = st.total - remaining.length;
+  askConfirm({
+    title: '전체 개방',
+    message: '<b>' + esc(sh.block_name) + '</b> · ' + esc(sh.reason || '사유 미기재') + '<br/>' +
+      '남은 미개방 밸브 ' + remaining.length + '개 (' + esc(names.join(', ')) + ')를 모두 개방 완료로 변경할까요?' +
+      (kept > 0 ? '<br/><br/><span class="muted-sm">이미 개방된 밸브 ' + kept + '개의 개방 일시·개방자 정보는 그대로 유지됩니다.</span>' : ''),
+    okLabel: '전체 개방',
+    danger: false
+  }).then(function (ok) { if (ok) openAllShutdown(id); });
+}
+async function openAllShutdown(id) {
+  if (saving) return;
+  if (!state.authedWorker) { needAuth(); return; }
+  var sh = shutdownById(id);
+  if (!sh) return;
+  var st = statusOf(id);
+  var remaining = openAllValvesOf(id);
+  if (!remaining.length) { toast('이미 모든 밸브가 개방 완료되었습니다.'); render(); return; }
+  var a = actor();
+  var now = nowIso();
+  var names = remaining.map(function (it) { return it.valve_name; });
+  var kept = st.total - remaining.length;
+  var detail = '전체 개방 완료 · 남은 미개방 밸브 ' + remaining.length + '개: ' + names.join(', ') +
+    (kept > 0 ? ' (기개방 ' + kept + '개 유지)' : '');
+  var btnId = openAllBtnId(id);
+  setSaving(true, btnId);
+  try {
+    if (isLive()) {
+      for (var i = 0; i < remaining.length; i++) {
+        await sbPatch('valve_shutdown_items', remaining[i].id, {
+          reopened: true,
+          reopened_at: now,
+          reopened_by_emp_no: a.emp_no || '',
+          reopened_by_name: a.name || ''
+        });
+      }
+      await addLog({ action: 'reopen', shutdown_id: id, block_name: sh.block_name, valve_name: '', detail: detail });
+      await loadData();
+    } else {
+      remaining.forEach(function (it) {
+        it.reopened = true;
+        it.reopened_at = now;
+        it.reopened_by_emp_no = a.emp_no || '';
+        it.reopened_by_name = a.name || '';
+      });
+      await addLog({ action: 'reopen', shutdown_id: id, block_name: sh.block_name, valve_name: '', detail: detail });
+      saveLocal();
+      render();
+    }
+    toast('남은 밸브 ' + remaining.length + '개를 모두 개방 완료로 변경했습니다.');
+  } catch (e) {
+    toast('처리 실패: ' + (e && e.message ? e.message : e));
+    if (!isLive()) render();
+  } finally {
+    setSaving(false, btnId);
+  }
+}
 function askDeleteShutdown(id) {
   if (!needAuth()) return;
   var sh = shutdownById(id);
@@ -5778,6 +5867,8 @@ window.__app = {
   switchTab: switchTab, setFilter: setFilter,
   openShutdownModal: openShutdownModal, saveShutdown: saveShutdown, closeShutdownModal: closeShutdownModal,
   toggleReopen: toggleReopen, statusOf: statusOf, filteredShutdowns: filteredShutdowns,
+  openAllBtnId: openAllBtnId, openAllValvesOf: openAllValvesOf,
+  askOpenAllShutdown: askOpenAllShutdown, openAllShutdown: openAllShutdown,
   toggleValveChip: toggleValveChip, addValveFromInput: addValveFromInput, setReason: setReason,
   toggleSubChip: toggleSubChip, addSubFromInput: addSubFromInput, removePendingChip: removePendingChip,
   pendingHas: pendingHas, pendingAdd: pendingAdd, pendingToggle: pendingToggle, pickBlock: pickBlock,
