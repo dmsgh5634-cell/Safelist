@@ -1102,6 +1102,25 @@
    - 로컬 체험 모드(localStorage) / Supabase 실시간 DB 모드 자동 전환
    ============================================================= */
 
+/* 실행 중 JS 오류 수집 — 라이브 점검(__app.errors)에서 콘솔 오류 0건 확인용 (동작에는 관여하지 않음) */
+var APP_ERRORS = [];
+try {
+  if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+    window.addEventListener('error', function (e) {
+      try {
+        APP_ERRORS.push(String((e && (e.message || (e.error && e.error.message))) || 'error'));
+        if (APP_ERRORS.length > 50) APP_ERRORS.shift();
+      } catch (x) {}
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      try {
+        APP_ERRORS.push('unhandledrejection: ' + String((e && e.reason && (e.reason.message || e.reason)) || ''));
+        if (APP_ERRORS.length > 50) APP_ERRORS.shift();
+      } catch (x) {}
+    });
+  }
+} catch (e) {}
+
 /* ---------------- 0. 상수 · 상태 ---------------- */
 var LS = {
   worker: 'vl_worker',
@@ -1201,6 +1220,9 @@ var state = {
   blockParam: '',
   doneOpen: false,
   expandedIds: {},
+  blockedOpen: {},     /* 차단 현황 블록 카드 펼침(블록명 기준 — 자동 갱신에도 유지) */
+  blockOpen: {},       /* 블록·밸브 목록 관리에서 펼친 블록(블록 id 기준) */
+  masterOpen: false,   /* 블록·밸브 목록 관리 카드 펼침 */
   liveError: '',
   viewOnly: false,
   workerEdit: false,   /* 설정 탭 안전원 관리 편집 모드(↑↓ 순서 · 수정 · 삭제 버튼 표시) */
@@ -1279,6 +1301,7 @@ function resolveConfirm(v) {
   var cb = confirmCb;
   confirmCb = null;
   if (cb) cb(!!v);
+  syncSettle();
 }
 
 /* ---------------- 3. 로컬 체험 데이터 ---------------- */
@@ -1524,18 +1547,7 @@ function setMode(kind, msg) {
 async function loadData() {
   if (isLive()) {
     try {
-      var r = await Promise.all([
-        sbFetch('/rest/v1/valve_workers?select=*&order=name.asc'),
-        sbFetch('/rest/v1/valve_blocks?select=*&order=sort_order.asc'),
-        sbFetch('/rest/v1/valve_valves?select=*&order=sort_order.asc'),
-        sbFetch('/rest/v1/valve_shutdowns?select=*&order=shutdown_at.desc'),
-        sbFetch('/rest/v1/valve_shutdown_items?select=*&order=sort_order.asc'),
-        sbFetch('/rest/v1/valve_logs?select=*&order=created_at.desc&limit=500')
-      ]);
-      state.data = splitHydrantData({
-        workers: r[0] || [], blocks: r[1] || [], valves: r[2] || [],
-        shutdowns: r[3] || [], items: r[4] || [], logs: r[5] || []
-      });
+      state.data = await fetchRemoteData();
       setMode('live');
     } catch (e) {
       setMode('error', String(e && e.message || e));
@@ -1545,6 +1557,7 @@ async function loadData() {
     state.data = readLocal();
     setMode('local');
   }
+  syncMarkApplied();   /* 자동 동기화 기준 서명(해시) 갱신 */
   render();
 }
 async function refresh() {
@@ -1635,6 +1648,7 @@ function setGateClass(on) {
 function openGate(step) {
   var gate = document.getElementById('lockGate');
   if (!gate) return;
+  try { syncStop(); } catch (e) {}   /* 잠금 상태: 자동 동기화·구독 중지(렌더링/간섭 없음) */
   setGateClass(true);
   gate.classList.add('open');
   paintGateStep(step);
@@ -1651,6 +1665,7 @@ function closeGate() {
   var gate = document.getElementById('lockGate');
   if (gate) gate.classList.remove('open');
   setGateClass(false);
+  try { syncStart(); } catch (e) {}   /* 입장: 5초 폴링 + 포커스 동기화 + Realtime 구독 시작 */
 }
 function renderGateWorkers() {
   var list = document.getElementById('gateWorkerList');
@@ -1801,6 +1816,7 @@ function closeAuthModal() {
   if (!state.authedWorker && !state.viewOnly) { openGate(isUnlocked() ? 2 : 1); return; }
   document.getElementById('authModal').classList.remove('open');
   render();
+  syncSettle();
 }
 function pickWorker(id) {
   var w = (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0];
@@ -2018,6 +2034,7 @@ function switchTab(tab) {
   } catch (e) {}
   paintNav();
   render();
+  syncSettle();   /* 다른 탭으로 나오면 보류한 최신 데이터 반영 */
 }
 /* 하단 탭 활성화 · FAB 표시/문구 (데스크탑 3분할 모드에서는 FAB 숨김) */
 function paintNav() {
@@ -2158,6 +2175,7 @@ function closeSettingsDrawer() {
   state.settingsOpen = false;
   state.workerEdit = false;
   syncSettingsDrawer();
+  syncSettle();   /* 드로어를 닫으면 보류한 최신 데이터 반영 */
 }
 function toggleSettingsDrawer() {
   if (state.settingsOpen) closeSettingsDrawer();
@@ -2203,10 +2221,23 @@ function initViewportMode() {
   } catch (e) {}
 }
 
+/* 다시 그릴 때 페이지 스크롤이 맨 위로 튀지 않게 보관/복원 (모바일 본문 · 데스크탑 페이지) */
+function restorePageScroll(y) {
+  if (!(y > 0)) return;
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.scrollTo === 'function') window.scrollTo(0, y);
+  } catch (e) {}
+  try {
+    var se = (typeof document !== 'undefined') ? document.scrollingElement : null;
+    if (se && typeof se.scrollTop === 'number') se.scrollTop = y;
+  } catch (e) {}
+}
 function render() {
   var main = document.getElementById('appMain');
   if (!main) return;
   paintNav();
+  /* 자동 동기화가 일으킨 재렌더일 때만 스크롤을 지키고, 탭 이동·필터 등 사용자 조작 때는 기존처럼 맨 위 */
+  var pageY = SYNC.keepScroll ? pageScrollY() : 0;
 
   /* 데스크탑(≥1024px): 3분할 한 화면 (모바일 5탭 상태는 그대로 보존) */
   if (isDesktop()) {
@@ -2217,6 +2248,8 @@ function render() {
     renderBlockBanner();
     renderNavDot();
     syncSettingsDrawer();
+    restorePageScroll(pageY);
+    syncSettle();   /* 자동 동기화가 보류해 둔 최신 데이터가 있으면 지금 반영(입력 중이면 그대로 보류) */
     return;
   }
 
@@ -2233,6 +2266,8 @@ function render() {
   renderNavDot();
   if (state.tab === 'settings') drawQRCanvases();
   syncSettingsDrawer();
+  restorePageScroll(pageY);
+  syncSettle();
 }
 function renderNavDot() {
   var all = state.data.shutdowns || [];
@@ -2599,6 +2634,7 @@ function openFaultModal(id) {
 }
 function closeFaultModal() {
   document.getElementById('fxModal').classList.remove('open');
+  syncSettle();   /* 열린 동안 보류한 최신 데이터를 닫힌 직후 반영 */
 }
 function faultBlockObj() {
   var b = state.faultBlockPickId ? blockById(state.faultBlockPickId) : null;
@@ -3217,8 +3253,11 @@ function renderBlocks() {
 function renderBlockMasterCard() {
   var html = '<div class="card"><div class="card-title" style="cursor:pointer" onclick="toggleMasterManage()">' +
     '<span>🗂️ 블록 · 밸브 목록 관리</span>' +
-    '<span class="hint">' + sortedBlocks().length + '블록 · 추가/삭제 <span class="bk-caret" id="masterCaret" style="margin-left:4px">▾</span></span></div>' +
-    '<div id="blockMasterManage" style="display:none">';
+    '<span class="hint">' + sortedBlocks().length + '블록 · 추가/삭제 <span class="bk-caret" id="masterCaret" style="margin-left:4px">' + (state.masterOpen ? '▴' : '▾') + '</span></span></div>' +
+    /* 펼침 상태는 state.masterOpen 으로 기억해 자동 갱신 뒤에도 유지 (기본은 접힘) */
+    (state.masterOpen
+      ? '<div id="blockMasterManage" style="display:block">'
+      : '<div id="blockMasterManage" style="display:none">');
   html += '<div class="inline-add" style="margin-bottom:8px">' +
     '<input id="blockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterBlockMaster(this.value)" />' +
     '<button type="button" onclick="clearBlockSearch()">전체</button></div>';
@@ -3230,7 +3269,7 @@ function renderBlockMasterCard() {
       '<span class="bk-name">' + esc(b.name) + '</span>' +
       '<span class="bk-count">밸브 ' + vs.length + '개</span>' +
       '<span class="bk-caret">▾</span></button>' +
-      '<div class="bk-body" id="bkBody_' + esc(b.id) + '" style="display:none">';
+      '<div class="bk-body" id="bkBody_' + esc(b.id) + '" style="display:' + ((state.blockOpen && state.blockOpen[b.id]) ? 'block' : 'none') + '">';
     html += '<div class="valve-chips">' + (vs.length ? vs.map(function (v) {
       return '<span class="vchip">' + esc(v.name) +
         '<button title="밸브 삭제" onclick="askDeleteValve(' + jsa(v.id) + ')">✕</button></span>';
@@ -3333,12 +3372,13 @@ function renderBlockedSummaryCard() {
   }
   html += '<div class="bv-wrap" id="blockedSummary">';
   groups.forEach(function (g, gi) {
+    var open = !!(state.blockedOpen && state.blockedOpen[g.name]);
     html += '<div class="bk-row" data-name="' + esc(g.name) + '">' +
-      '<button type="button" class="bk-head" aria-expanded="false" onclick="toggleBlockedBody(' + gi + ')">' +
+      '<button type="button" class="bk-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBlockedBody(' + gi + ')">' +
       '<span class="bk-name">' + esc(g.name) + '</span>' +
       '<span class="bk-count bv-count">총 ' + g.valves.length + '개 차단됨</span>' +
-      '<span class="bk-caret" id="bvCaret_' + gi + '">▾</span></button>' +
-      '<div class="bk-body" id="bvBody_' + gi + '" style="display:none">' +
+      '<span class="bk-caret" id="bvCaret_' + gi + '">' + (open ? '▴' : '▾') + '</span></button>' +
+      '<div class="bk-body" id="bvBody_' + gi + '" style="display:' + (open ? 'block' : 'none') + '" data-name="' + esc(g.name) + '">' +
       '<div class="valve-chips" style="margin-bottom:0">' + g.valves.map(function (n) {
         return '<span class="bvchip">' + esc(n) + '</span>';
       }).join('') + '</div></div></div>';
@@ -3346,12 +3386,19 @@ function renderBlockedSummaryCard() {
   html += '</div></div>';
   return html;
 }
-/* 차단 현황 블록 펼치기/접기 */
+/* 차단 현황 블록 펼치기/접기 — 펼침 상태는 블록명으로 기억해 자동 갱신 뒤에도 유지한다 */
 function toggleBlockedBody(idx) {
   var el = document.getElementById('bvBody_' + idx);
   if (!el) return;
+  var name = '';
+  try { name = String(el.getAttribute('data-name') || ''); } catch (e) { name = ''; }
+  state.blockedOpen = state.blockedOpen || {};
   var open = (el.style.display === 'none');
   el.style.display = open ? 'block' : 'none';
+  if (name) {
+    if (open) state.blockedOpen[name] = 1;
+    else delete state.blockedOpen[name];
+  }
   var c = document.getElementById('bvCaret_' + idx);
   if (c) c.textContent = open ? '▴' : '▾';
   var btn = el.parentNode ? el.parentNode.querySelector('.bk-head') : null;
@@ -3362,6 +3409,7 @@ function toggleMasterManage() {
   var el = document.getElementById('blockMasterManage');
   if (!el) return;
   var open = (el.style.display === 'none');
+  state.masterOpen = open;
   el.style.display = open ? 'block' : 'none';
   var c = document.getElementById('masterCaret');
   if (c) c.textContent = open ? '▴' : '▾';
@@ -3391,7 +3439,11 @@ function clearBlockSearch() {
 function toggleBlockBody(blockId) {
   var el = document.getElementById('bkBody_' + blockId);
   if (!el) return;
-  el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+  state.blockOpen = state.blockOpen || {};
+  var open = (el.style.display === 'none');
+  el.style.display = open ? 'block' : 'none';
+  if (open) state.blockOpen[blockId] = 1;
+  else delete state.blockOpen[blockId];
 }
 
 function drawQRCanvases() {
@@ -3415,6 +3467,7 @@ function openQRModal(url, title) {
 }
 function closeQRModal() {
   document.getElementById('qrModal').classList.remove('open');
+  syncSettle();
 }
 function paintQR(cv, text, target) {
   var m = QR.build(text);
@@ -4213,6 +4266,7 @@ function syncVendorChips() {
 }
 function closeShutdownModal() {
   document.getElementById('shModal').classList.remove('open');
+  syncSettle();   /* 열린 동안 보류한 최신 데이터를 닫힌 직후 반영 */
 }
 async function saveShutdown() {
   if (!needAuth()) return;
@@ -4689,7 +4743,10 @@ function openWorkerModal(id) {
   document.getElementById('workerName').value = w ? (w.name || '') : '';
   document.getElementById('workerModal').classList.add('open');
 }
-function closeWorkerModal() { document.getElementById('workerModal').classList.remove('open'); }
+function closeWorkerModal() {
+  document.getElementById('workerModal').classList.remove('open');
+  syncSettle();
+}
 async function saveWorker() {
   if (!needAuth()) return;
   var id = document.getElementById('workerEditId').value;
@@ -5261,6 +5318,377 @@ function initPullToRefresh() {
   return true;
 }
 
+/* ---------------- 14-2. 실시간 자동 동기화 (5초 폴링 · 포커스/탭 복귀 트리거 · Realtime WS) ----------------
+   · 5초 간격 setInterval 백그라운드 폴링: 조용히 GET 6회만 하고, 화면 데이터와 JSON 서명을
+     비교해 실제로 달라졌을 때만 render() 한다 (같으면 무렌더 → 깜빡임·로딩 스피너 없음).
+   · 탭 복귀 · 창 포커스(visibilitychange / window focus / online) 시 즉시 1회 동기화.
+   · Supabase Realtime(WebSocket · postgres_changes) 구독을 함께 시도한다. 구독이 붙으면
+     변경 이벤트를 받는 즉시 같은 동기화 경로를 한 번 돌린다 (event payload 로 그리지 않아 항상 일관).
+     publication 미설정 · WebSocket 실패 · 프록시 차단과 무관하게 5초 폴링이 항상 백업이므로 화면은 최신.
+   · +차단 등록/수정 · +고장 등록 모달이나 설정 드로어(모바일 설정 탭 포함)가 열려 있으면 화면을
+     덮지 않고 최신 데이터만 보류(pendingData)했다가, 닫힌 직후(syncSettle) 반영한다.
+     열린 입력 폼의 값이 날아가거나 모달이 닫히지 않는다.
+   · 잠금(비밀번호 · 안전원 선택 전) 단계에서는 폴링·구독을 멈춰 렌더링/간섭이 없다. 입장하면 다시 시작.
+   · 운영 DB 쓰기 0회: 이 모듈은 GET 만 보낸다.
+   ------------------------------------------------------------------------- */
+var SYNC = {
+  POLL_MS: 5000,
+  timer: null,
+  started: false,
+  inFlight: false,
+  queued: false,
+  lastSig: '',
+  keepScroll: false,   /* 자동 갱신 재렌더에서 페이지 스크롤을 유지할지 */
+  pendingData: null,
+  pendingSig: '',
+  polls: 0,        /* 폴링 시도 횟수 */
+  applied: 0,      /* 실제로 화면에 반영(재렌더)한 횟수 */
+  skipped: 0,      /* 데이터 동일 → 무렌더 */
+  fails: 0,        /* 네트워크/DB 오류 */
+  lastAt: '', lastReason: '', lastErr: ''
+};
+var REALTIME = {
+  ws: null, ref: 0, joinRef: 0,
+  hbTimer: null, retryTimer: null, kickTimer: null,
+  status: 'idle',        /* idle | connecting | joining | joined | closed | failed | unsupported */
+  attempts: 0, maxRetry: 3, events: 0, lastErr: '',
+  tables: ['valve_shutdowns', 'valve_shutdown_items', 'valve_blocks', 'valve_workers', 'valve_logs']
+};
+
+/* 화면 데이터 서명: 내용이 같으면 같은 문자열 (배열 순서는 서버 ORDER BY 로 고정) */
+function syncSignature(d) {
+  var x = d || {};
+  try {
+    return JSON.stringify([
+      x.workers || [], x.blocks || [], x.valves || [],
+      x.shutdowns || [], x.items || [], x.logs || [], x.hydrants || []
+    ]);
+  } catch (e) { return ''; }
+}
+/* 원격 최신 데이터를 조용히(로딩 표시 없이) GET 6회로 받아온다 */
+async function fetchRemoteData() {
+  var r = await Promise.all([
+    sbFetch('/rest/v1/valve_workers?select=*&order=name.asc'),
+    sbFetch('/rest/v1/valve_blocks?select=*&order=sort_order.asc'),
+    sbFetch('/rest/v1/valve_valves?select=*&order=sort_order.asc'),
+    sbFetch('/rest/v1/valve_shutdowns?select=*&order=shutdown_at.desc'),
+    sbFetch('/rest/v1/valve_shutdown_items?select=*&order=sort_order.asc'),
+    sbFetch('/rest/v1/valve_logs?select=*&order=created_at.desc&limit=500')
+  ]);
+  return splitHydrantData({
+    workers: r[0] || [], blocks: r[1] || [], valves: r[2] || [],
+    shutdowns: r[3] || [], items: r[4] || [], logs: r[5] || []
+  });
+}
+/* 잠금(게이트) 단계인가 — 이때는 자동 동기화가 화면을 건드리지 않는다 */
+function syncGateOpen() {
+  var gate = null;
+  try { gate = document.getElementById('lockGate'); } catch (e) { gate = null; }
+  if (gate && gate.classList && gate.classList.contains('open')) return true;
+  if (!isUnlocked()) return true;
+  if (!state.authedWorker && !state.viewOnly) return true;
+  return false;
+}
+/* 입력/조작 중인 화면인가 — 이때는 최신 데이터만 보류한다 */
+function syncBusy() {
+  try { if (anyModalOpen()) return true; } catch (e) {}
+  if (state.settingsOpen) return true;
+  if (!isDesktop() && state.tab === 'settings') return true;   /* 모바일 설정 탭: 이름 입력 중 덮어쓰기 방지 */
+  return false;
+}
+/* 로드 직후 기준 서명 갱신 (보류분 폐기) */
+function syncMarkApplied() {
+  SYNC.lastSig = syncSignature(state.data);
+  SYNC.pendingData = null;
+  SYNC.pendingSig = '';
+  SYNC.skipped = 0;
+}
+/* 최신 데이터를 화면에 반영 (자동 갱신 — 스크롤·펼침 유지) */
+function syncCommit(d, sig) {
+  state.data = d;
+  SYNC.lastSig = sig || syncSignature(d);
+  SYNC.pendingData = null;
+  SYNC.pendingSig = '';
+  SYNC.applied++;
+  SYNC.keepScroll = true;
+  try { render(); } finally { SYNC.keepScroll = false; }
+}
+/* 한 번 동기화 — 폴링 1틱 · 포커스/탭 복귀 · Realtime 이벤트가 모두 이 경로를 쓴다 */
+async function syncRun(reason) {
+  var why = reason || 'poll';
+  if (!SYNC.started) return false;
+  if (!isLive()) return false;
+  if (syncGateOpen()) return false;
+  try { if (typeof document !== 'undefined' && document.hidden) return false; } catch (e) {}   /* 숨은 탭은 복귀 시 한 번에 */
+  try { if (PTR && PTR.refreshing) return false; } catch (e) {}                                  /* 당겨서 새로고침과 겹치지 않게 */
+  if (SYNC.inFlight) { SYNC.queued = true; return false; }                                        /* 중복 동시 요청 방지 */
+  SYNC.inFlight = true;
+  SYNC.queued = false;
+  SYNC.polls++;
+  SYNC.lastReason = why;
+  var d = null, err = '';
+  try { d = await fetchRemoteData(); }
+  catch (e) { err = String((e && e.message) || e); }
+  SYNC.inFlight = false;
+  if (err || !d) {
+    SYNC.fails++;
+    SYNC.lastErr = err || 'empty';
+    return false;
+  }
+  SYNC.lastErr = '';
+  SYNC.lastAt = new Date().toISOString();
+  var sig = syncSignature(d);
+  if (sig === SYNC.lastSig) { SYNC.skipped++; return true; }                       /* 데이터 동일 → 무렌더 */
+  if (syncBusy()) { SYNC.pendingData = d; SYNC.pendingSig = sig; return true; }    /* 입력 중 → 보류 */
+  syncCommit(d, sig);
+  return true;
+}
+/* 보류해 둔 최신 데이터를 지금 반영 (모달/드로어가 닫힌 뒤) */
+function syncFlushPending() {
+  if (!SYNC.pendingData) return false;
+  if (syncGateOpen()) return false;
+  if (syncBusy()) return false;
+  var d = SYNC.pendingData;
+  var sig = SYNC.pendingSig || syncSignature(d);
+  SYNC.pendingData = null;
+  SYNC.pendingSig = '';
+  if (sig === SYNC.lastSig) return false;
+  syncCommit(d, sig);
+  return true;
+}
+/* 화면이 정리된 직후 호출 — 보류분이 있으면 바로 반영 */
+function syncSettle() {
+  try { syncFlushPending(); } catch (e) {}
+}
+function syncPollTick() {
+  try {
+    var p = syncRun('poll');
+    if (p && typeof p.then === 'function') p.then(function () { syncSettle(); }, function () {});
+  } catch (e) {}
+}
+/* 즉시 1회 동기화 (탭 복귀 · 포커스 · Realtime 이벤트) */
+function syncWake(reason) {
+  var p = null;
+  try { p = syncRun(reason); } catch (e) { p = null; }
+  if (p && typeof p.then === 'function') p.then(function () { syncSettle(); }, function () { syncSettle(); });
+  else syncSettle();
+  return p;
+}
+/* 자동 동기화 시작/정지 (입장 · 잠금) */
+function syncStart() {
+  if (SYNC.started) { realtimeStart(); return true; }
+  SYNC.started = true;
+  try {
+    if (typeof setInterval === 'function' && SYNC.timer === null) SYNC.timer = setInterval(syncPollTick, SYNC.POLL_MS);
+  } catch (e) { SYNC.timer = null; }
+  realtimeStart();
+  return true;
+}
+function syncStop() {
+  SYNC.started = false;
+  if (SYNC.timer !== null) { try { clearInterval(SYNC.timer); } catch (e) {} SYNC.timer = null; }
+  SYNC.pendingData = null;
+  SYNC.pendingSig = '';
+  SYNC.queued = false;
+  realtimeStop();
+}
+function onVisibilitySync() {
+  var hidden = false;
+  try { hidden = !!(typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')); } catch (e) { hidden = false; }
+  if (hidden) return;
+  syncWake('visibility');
+}
+function onWindowFocusSync() { syncWake('focus'); }
+function onWindowOnlineSync() { realtimeStart(); syncWake('online'); }
+function initAutoSync() {
+  try {
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilitySync);
+    }
+  } catch (e) {}
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', onWindowFocusSync);
+      window.addEventListener('online', onWindowOnlineSync);
+    }
+  } catch (e) {}
+  return true;
+}
+
+/* ---------- Supabase Realtime (postgres_changes) — 라이브러리 없이 phoenix 프로토콜로 직접 구독 ---------- */
+function realtimeSupported() {
+  try {
+    if (typeof WebSocket === 'function') return true;
+    return !!(typeof window !== 'undefined' && window && typeof window.WebSocket === 'function');
+  } catch (e) { return false; }
+}
+function realtimeCtor() {
+  try { if (typeof WebSocket === 'function') return WebSocket; } catch (e) {}
+  try { return (typeof window !== 'undefined' && window) ? window.WebSocket : null; } catch (e) { return null; }
+}
+function realtimeUrl() {
+  if (!isLive()) return '';
+  var base = '';
+  try { base = sbBase(); } catch (e) { base = ''; }
+  var host = String(base || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  var ref = host.split('.')[0];
+  if (!ref || !state.cfg.key) return '';
+  return 'wss://' + ref + '.supabase.co/realtime/v1/websocket?apikey=' + encodeURIComponent(state.cfg.key) + '&vsn=1.0.0';
+}
+function realtimeSend(obj) {
+  var ws = REALTIME.ws;
+  if (!ws || ws.readyState !== 1) return false;
+  try { ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+}
+function realtimeClearHeartbeat() {
+  if (REALTIME.hbTimer !== null) { try { clearInterval(REALTIME.hbTimer); } catch (e) {} REALTIME.hbTimer = null; }
+}
+function realtimeHeartbeat() {
+  realtimeClearHeartbeat();
+  try {
+    if (typeof setInterval !== 'function') return;
+    REALTIME.hbTimer = setInterval(function () {
+      REALTIME.ref++;
+      realtimeSend({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(REALTIME.ref) });
+    }, 25000);
+  } catch (e) { REALTIME.hbTimer = null; }
+}
+function realtimeJoin() {
+  var changes = [];
+  for (var i = 0; i < REALTIME.tables.length; i++) {
+    changes.push({ event: '*', schema: 'public', table: REALTIME.tables[i] });
+  }
+  REALTIME.ref++;
+  realtimeSend({
+    topic: 'realtime:public',
+    event: 'phx_join',
+    ref: String(REALTIME.ref),
+    join_ref: String(REALTIME.joinRef),
+    payload: { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: changes } }
+  });
+  realtimeHeartbeat();
+}
+function realtimeScheduleRetry() {
+  if (REALTIME.retryTimer !== null) return false;
+  if (!SYNC.started) return false;
+  if (REALTIME.attempts >= REALTIME.maxRetry) { REALTIME.status = 'failed'; return false; }   /* 이후는 5초 폴링이 담당 */
+  var delay = 2000 * (REALTIME.attempts || 1);
+  try {
+    REALTIME.retryTimer = setTimeout(function () {
+      REALTIME.retryTimer = null;
+      realtimeStart();
+    }, delay);
+    return true;
+  } catch (e) { REALTIME.retryTimer = null; return false; }
+}
+/* 구독 시도 — 실패해도 조용히 폴링 백업으로 넘어간다 */
+function realtimeStart() {
+  if (!isLive()) return false;
+  if (syncGateOpen()) return false;
+  if (!realtimeSupported()) { REALTIME.status = 'unsupported'; return false; }
+  if (REALTIME.status === 'joined' || REALTIME.status === 'connecting' || REALTIME.status === 'joining') return true;
+  if (REALTIME.retryTimer !== null) return true;   /* 이미 재연결 예약됨 — 중복 소켓 방지 */
+  var url = realtimeUrl();
+  if (!url) return false;
+  var WS = realtimeCtor();
+  if (!WS) { REALTIME.status = 'unsupported'; return false; }
+  REALTIME.attempts++;
+  REALTIME.status = 'connecting';
+  var ws = null;
+  try { ws = new WS(url); }
+  catch (e) {
+    REALTIME.status = 'failed';
+    REALTIME.lastErr = 'connect ' + String((e && e.message) || e);
+    realtimeScheduleRetry();
+    return false;
+  }
+  REALTIME.ws = ws;
+  REALTIME.joinRef++;
+  try {
+    ws.onopen = function () { REALTIME.status = 'joining'; realtimeJoin(); };
+    ws.onmessage = function (ev) { realtimeOnMessage(ev); };
+    ws.onerror = function () { REALTIME.lastErr = 'socket error'; };
+    ws.onclose = function () {
+      realtimeClearHeartbeat();
+      var wasJoined = (REALTIME.status === 'joined');
+      REALTIME.ws = null;
+      REALTIME.status = 'closed';
+      if (wasJoined) REALTIME.attempts = 0;
+      realtimeScheduleRetry();
+    };
+  } catch (e) {}
+  return true;
+}
+function realtimeGiveUp(err) {
+  REALTIME.lastErr = err || 'join failed';
+  REALTIME.status = 'failed';
+  var ws = REALTIME.ws;
+  REALTIME.ws = null;
+  realtimeClearHeartbeat();
+  if (ws) {
+    try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (e) {}
+    try { ws.close(); } catch (e) {}
+  }
+}
+function realtimeOnMessage(ev) {
+  var m = null;
+  try { m = JSON.parse((ev && ev.data) || ''); } catch (e) { return false; }
+  if (!m || !m.event) return false;
+  if (m.topic === 'realtime:public' && m.event === 'phx_reply') {
+    var st = (m.payload && m.payload.status) || '';
+    if (st === 'ok') {
+      REALTIME.status = 'joined';
+      REALTIME.attempts = 0;
+      REALTIME.lastErr = '';
+      realtimeKick();       /* 붙은 직후 한 번 최신 상태로 맞춤 */
+    } else {
+      realtimeGiveUp('join ' + String(st || 'error') + ' ' + String((m.payload && m.payload.response && JSON.stringify(m.payload.response)) || '').slice(0, 120));
+      realtimeScheduleRetry();
+    }
+    return true;
+  }
+  if (m.event === 'phx_error' || m.event === 'phx_close') {
+    REALTIME.lastErr = 'socket ' + m.event;
+    return true;   /* onclose 가 재시도 담당 */
+  }
+  if (m.topic === 'realtime:public' && m.event === 'postgres_changes') {
+    REALTIME.events++;
+    realtimeKick();
+    return true;
+  }
+  if (m.event === 'system' && m.payload && m.payload.status === 'error') {
+    REALTIME.lastErr = String(m.payload.message || 'system error').slice(0, 160);
+    return true;
+  }
+  return false;
+}
+/* 변경 이벤트가 몰려 올 때 한 번만 동기화 (300ms 합치기) */
+function realtimeKick() {
+  if (REALTIME.kickTimer !== null) return false;
+  try {
+    if (typeof setTimeout !== 'function') { syncWake('realtime'); return true; }
+    REALTIME.kickTimer = setTimeout(function () {
+      REALTIME.kickTimer = null;
+      syncWake('realtime');
+    }, 300);
+    return true;
+  } catch (e) { REALTIME.kickTimer = null; return false; }
+}
+function realtimeStop() {
+  realtimeClearHeartbeat();
+  if (REALTIME.retryTimer !== null) { try { clearTimeout(REALTIME.retryTimer); } catch (e) {} REALTIME.retryTimer = null; }
+  if (REALTIME.kickTimer !== null) { try { clearTimeout(REALTIME.kickTimer); } catch (e) {} REALTIME.kickTimer = null; }
+  var ws = REALTIME.ws;
+  REALTIME.ws = null;
+  REALTIME.status = 'idle';
+  REALTIME.attempts = 0;
+  if (ws) {
+    try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (e) {}
+    try { ws.close(); } catch (e) {}
+  }
+  return true;
+}
+
 /* ---------------- 15. 시작 ---------------- */
 function initFromUrl() {
   var params = new URLSearchParams(location.search);
@@ -5297,6 +5725,7 @@ function boot() {
   initFromUrl();
   initPullToRefresh();   /* iOS 에서만 당겨서 새로고침 활성화 */
   initViewportMode();    /* 1024px 경계에서 모바일 5탭 ↔ 데스크탑 3분할 전환 */
+  initAutoSync();        /* 5초 폴링 · 탭 복귀/포커스 즉시 동기화 리스너 */
   paintNav();
   // 잠금 화면을 먼저 띄워 두고, 잠금 해제 + (안전원 또는 조회 전용)이면 바로 메인으로
   applyEntryGate();
@@ -5383,8 +5812,16 @@ window.__app = {
   DESK_QUERY: DESK_QUERY, isDesktop: isDesktop, renderDesktop: renderDesktop, setDeskRight: setDeskRight,
   openSettingsDrawer: openSettingsDrawer, closeSettingsDrawer: closeSettingsDrawer, toggleSettingsDrawer: toggleSettingsDrawer,
   syncSettingsDrawer: syncSettingsDrawer, headerRefresh: headerRefresh,
-  captureDeskScroll: captureDeskScroll, restoreDeskScroll: restoreDeskScroll,
+  captureDeskScroll: captureDeskScroll, restoreDeskScroll: restoreDeskScroll, restorePageScroll: restorePageScroll,
   handleViewportChange: handleViewportChange, initViewportMode: initViewportMode,
+  /* 실시간 자동 동기화 (5초 폴링 · 포커스 트리거 · Realtime WS) */
+  SYNC: SYNC, REALTIME: REALTIME, syncStart: syncStart, syncStop: syncStop, syncRun: syncRun,
+  syncPollTick: syncPollTick, syncWake: syncWake, syncSettle: syncSettle, syncFlushPending: syncFlushPending,
+  syncSignature: syncSignature, fetchRemoteData: fetchRemoteData, syncGateOpen: syncGateOpen, syncBusy: syncBusy,
+  syncMarkApplied: syncMarkApplied, initAutoSync: initAutoSync, onVisibilitySync: onVisibilitySync,
+  onWindowFocusSync: onWindowFocusSync, realtimeStart: realtimeStart, realtimeStop: realtimeStop,
+  realtimeUrl: realtimeUrl, realtimeJoin: realtimeJoin, realtimeOnMessage: realtimeOnMessage, realtimeKick: realtimeKick,
+  errors: APP_ERRORS,
   /* 당겨서 새로고침 (iOS 전용) */
   PTR: PTR, isIOSDevice: isIOSDevice, isStandaloneApp: isStandaloneApp, anyModalOpen: anyModalOpen,
   pageScrollY: pageScrollY, ptrTouchStart: ptrTouchStart, ptrTouchMove: ptrTouchMove, ptrTouchEnd: ptrTouchEnd,
