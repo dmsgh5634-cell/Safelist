@@ -536,11 +536,17 @@
     background: #fcfdff; border: 1px dashed var(--border); border-radius: 12px;
   }
   .bk-head .bv-count { color: var(--danger); font-weight: 800; }
+  /* 블록별 차단 현황 밸브 칩 — 버튼(차단 현황 카드 바로가기) · 가벼운 누름 피드백 */
   .bvchip {
     display: inline-flex; align-items: center;
     background: var(--danger-soft); border: 1px solid var(--danger-line); color: #b91c1c;
     border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 3px 9px;
+    font-family: inherit; line-height: 1.35; cursor: pointer; touch-action: manipulation;
+    transition: background-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
   }
+  .bvchip:hover { background: #fee2e2; border-color: #fca5a5; box-shadow: 0 1px 3px rgba(185,28,28,0.16); }
+  .bvchip:active { background: var(--danger-line); transform: scale(0.95); box-shadow: none; }
+  .bvchip:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .auth-who {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -2518,6 +2524,42 @@ function applyRevealHighlight() {
     }, HIGHLIGHT_MS);
   } catch (e) {}
 }
+/* ---------------- 블록별 차단 현황 밸브 칩 → 차단 현황 카드 바로가기 --------------
+   · 모바일: '차단 현황' 탭으로 전환 / 데스크탑(3분할): 탭 전환 없이 1칼럼의 해당 카드로 이동
+   · 카드를 가리는 필터(블록·기간·완료 건 보기)를 자동 해제하고 카드를 펼친 뒤
+     기존 깜박임 하이라이트(applyRevealHighlight)로 부드럽게 스크롤한다.
+   · 자동 동기화 차이 등으로 건이 사라졌으면(방금 개방됨 등) 토스트로 안내한다.
+   ---------------------------------------------------------------- */
+function jumpToBlockedShutdown(shutdownId, valveName) {
+  var sd = shutdownById(shutdownId);
+  if (!sd) {
+    toast('이미 개방되었거나 찾을 수 없는 차단 건입니다');
+    return false;
+  }
+  var st = statusOf(sd.id);
+  var cleared = revealClearShutdownFilters(sd);
+  if (cleared.indexOf('블록') >= 0 && state.blockParam) state.blockParam = '';
+  var f = state.filters;
+  /* 전체 개방 완료된 건은 '완료 건 보기'가 꺼져 있으면 숨겨지므로 자동으로 켜고 섹션을 펼친다 */
+  if (st.key === 'all') {
+    if (!f.includeDone) { f.includeDone = true; cleared.push('전체 개방 완료 보기'); }
+    state.doneOpen = true;
+  }
+  state.expandedIds = state.expandedIds || {};
+  state.expandedIds[String(sd.id)] = true;
+  revealEnsureTab('shutdown');
+  requestCardReveal('shutdown', sd.id);
+  render();
+  var el = null;
+  try { el = document.getElementById(newCardDomId('shutdown', sd.id)); } catch (e) { el = null; }
+  if (!el) {
+    toast('이미 개방되었거나 찾을 수 없는 차단 건입니다');
+    return false;
+  }
+  var note = revealFilterNote(cleared);
+  if (note) toast(note.replace(/^ /, ''));
+  return true;
+}
 function renderNavDot() {
   var all = state.data.shutdowns || [];
   var pending = all.filter(function (s) { return statusOf(s.id).key !== 'all'; }).length;
@@ -3640,6 +3682,12 @@ function cmpNatural(a, b) {
   if (pa.length !== pb.length) return pa.length - pb.length;
   return sa.localeCompare(sb, 'ko');
 }
+/* 차단 건의 최신 차단 시각(ms) — 같은 밸브 중복 시 최신 건 우선 판정용 */
+function shutdownRecencyMs(sd) {
+  if (!sd) return 0;
+  var t = new Date(sd.shutdown_at || sd.created_at || 0).getTime();
+  return isNaN(t) ? 0 : t;
+}
 /* valve_shutdown_items 중 reopened === false 만 블록별로 묶는다.
    항목에는 block_id 가 없으므로 ① 밸브명 앞자리('2-2' → 2블록)
    ② 밸브 마스터의 소속 블록 ③ 차단 건의 block_name 순서로 소속을 정한다. */
@@ -3676,12 +3724,27 @@ function blockedBlockGroups() {
       name = String((sd && sd.block_name) || '기타');
     }
     if (!byKey[key]) {
-      byKey[key] = { key: key, name: name, num: num, blockId: blk ? blk.id : '', valves: [], seen: {} };
+      byKey[key] = { key: key, name: name, num: num, blockId: blk ? blk.id : '', valves: [], valveShutdowns: {}, seen: {} };
       groups.push(byKey[key]);
     }
     if (!byKey[key].seen[vname]) {
       byKey[key].seen[vname] = 1;
       byKey[key].valves.push(vname);
+    }
+    /* 밸브명 → 해당 밸브가 속한 차단 건 id 매핑 (같은 밸브가 여러 건이면 활성·최신 차단 건 우선) */
+    var candId = it.shutdown_id;
+    var curId = byKey[key].valveShutdowns[vname];
+    if (curId === undefined) {
+      byKey[key].valveShutdowns[vname] = candId;
+    } else if (String(curId) !== String(candId)) {
+      var curSd = shutdownById(curId);
+      var curActive = curSd ? (statusOf(curSd.id).key !== 'all') : false;
+      var newActive = sd ? (statusOf(sd.id).key !== 'all') : false;
+      if (newActive !== curActive) {
+        if (newActive) byKey[key].valveShutdowns[vname] = candId;
+      } else if (shutdownRecencyMs(sd) > shutdownRecencyMs(curSd)) {
+        byKey[key].valveShutdowns[vname] = candId;
+      }
     }
   });
   groups.forEach(function (g) { g.valves.sort(cmpNatural); delete g.seen; });
@@ -3714,7 +3777,8 @@ function renderBlockedSummaryCard() {
       '<span class="bk-caret" id="bvCaret_' + gi + '">' + (open ? '▴' : '▾') + '</span></button>' +
       '<div class="bk-body" id="bvBody_' + gi + '" style="display:' + (open ? 'block' : 'none') + '" data-name="' + esc(g.name) + '">' +
       '<div class="valve-chips" style="margin-bottom:0">' + g.valves.map(function (n) {
-        return '<span class="bvchip">' + esc(n) + '</span>';
+        var sid = (g.valveShutdowns && g.valveShutdowns[n] !== undefined) ? g.valveShutdowns[n] : '';
+        return '<button type="button" class="bvchip" title="차단 현황에서 보기" onclick="jumpToBlockedShutdown(' + jsa(sid) + ', ' + jsa(n) + ')">' + esc(n) + '</button>';
       }).join('') + '</div></div></div>';
   });
   html += '</div></div>';
@@ -6160,6 +6224,7 @@ window.__app = {
   reasonAutoBlock: reasonAutoBlock, planReasonAuto: planReasonAuto, autoFillReason: autoFillReason,
   renderCardDetail: renderCardDetail, toggleCardExpand: toggleCardExpand,
   blockedBlockGroups: blockedBlockGroups, cmpNatural: cmpNatural, renderBlockedSummaryCard: renderBlockedSummaryCard,
+  shutdownRecencyMs: shutdownRecencyMs, jumpToBlockedShutdown: jumpToBlockedShutdown,
   valveNameKey: valveNameKey, valveNumPart: valveNumPart, valveIsOpen: valveIsOpen,
   masterValveByName: masterValveByName, valveBlockRefOf: valveBlockRefOf, candidateBlockRef: candidateBlockRef,
   buildBlockedValveIndex: buildBlockedValveIndex, blockedValveHit: blockedValveHit, blockedToast: blockedToast,
