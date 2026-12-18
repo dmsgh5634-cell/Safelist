@@ -5352,6 +5352,7 @@ var REALTIME = {
   hbTimer: null, retryTimer: null, kickTimer: null,
   status: 'idle',        /* idle | connecting | joining | joined | closed | failed | unsupported */
   attempts: 0, maxRetry: 3, events: 0, lastErr: '',
+  blockedTables: [],     /* 서버가 publication 에 없다고 알린 테이블 — 이 세션에서는 구독에서 빼고 5초 폴링이 담당 */
   tables: ['valve_shutdowns', 'valve_shutdown_items', 'valve_blocks', 'valve_workers', 'valve_logs']
 };
 
@@ -5556,6 +5557,7 @@ function realtimeHeartbeat() {
 function realtimeJoin() {
   var changes = [];
   for (var i = 0; i < REALTIME.tables.length; i++) {
+    if (REALTIME.blockedTables.indexOf(REALTIME.tables[i]) >= 0) continue;
     changes.push({ event: '*', schema: 'public', table: REALTIME.tables[i] });
   }
   REALTIME.ref++;
@@ -5567,6 +5569,15 @@ function realtimeJoin() {
     payload: { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: changes } }
   });
   realtimeHeartbeat();
+}
+/* 가입 채널을 leave 후 남은 테이블로 다시 join (publication 에서 빠진 테이블은 폴링이 백업) */
+function realtimeRejoin() {
+  if (!REALTIME.ws) return false;
+  REALTIME.ref++;
+  realtimeSend({ topic: 'realtime:public', event: 'phx_leave', ref: String(REALTIME.ref), join_ref: String(REALTIME.joinRef), payload: {} });
+  REALTIME.joinRef++;
+  realtimeJoin();
+  return true;
 }
 function realtimeScheduleRetry() {
   if (REALTIME.retryTimer !== null) return false;
@@ -5657,7 +5668,14 @@ function realtimeOnMessage(ev) {
     return true;
   }
   if (m.event === 'system' && m.payload && m.payload.status === 'error') {
-    REALTIME.lastErr = String(m.payload.message || 'system error').slice(0, 160);
+    var msg = String(m.payload.message || 'system error');
+    REALTIME.lastErr = msg.slice(0, 200);
+    /* 특정 테이블이 publication 에 없으면 그 테이블만 빼고 다시 가입 — 나머지는 그대로 실시간 */
+    var mt = msg.match(/table:\s*([a-z0-9_]+)/i);
+    if (mt && REALTIME.tables.indexOf(mt[1]) >= 0 && REALTIME.blockedTables.indexOf(mt[1]) < 0) {
+      REALTIME.blockedTables.push(mt[1]);
+      realtimeRejoin();
+    }
     return true;
   }
   return false;
@@ -5821,6 +5839,7 @@ window.__app = {
   syncMarkApplied: syncMarkApplied, initAutoSync: initAutoSync, onVisibilitySync: onVisibilitySync,
   onWindowFocusSync: onWindowFocusSync, realtimeStart: realtimeStart, realtimeStop: realtimeStop,
   realtimeUrl: realtimeUrl, realtimeJoin: realtimeJoin, realtimeOnMessage: realtimeOnMessage, realtimeKick: realtimeKick,
+  realtimeRejoin: realtimeRejoin,
   errors: APP_ERRORS,
   /* 당겨서 새로고침 (iOS 전용) */
   PTR: PTR, isIOSDevice: isIOSDevice, isStandaloneApp: isStandaloneApp, anyModalOpen: anyModalOpen,
