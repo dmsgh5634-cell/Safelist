@@ -322,6 +322,7 @@
   .btn.primary { background: var(--accent); color: #fff; }
   .btn.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); }
   .btn-full { width: 100%; padding: 12px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+  .btn-full:disabled { opacity: 0.55; cursor: default; }
   .btn-full.ghost { background: #f1f5f9; color: #334155; margin-top: 8px; }
   .btn-full.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-line); margin-top: 8px; }
 
@@ -491,6 +492,16 @@
   .dt-row { display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; line-height: 1.4; }
   .dt-row > span { flex-shrink: 0; width: 70px; color: var(--muted); font-weight: 700; }
   .dt-row > b { font-weight: 600; color: #374151; word-break: keep-all; overflow-wrap: anywhere; }
+  /* 수정 모달: 등록 일시(읽기 전용) 정보 줄 · 등록자(차단자) 빠른 선택 칩 */
+  .sh-reg-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; margin-bottom: 10px; font-size: 12px; line-height: 1.4;
+  }
+  .sh-reg-row > span { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .sh-reg-row > b { font-weight: 700; color: #374151; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
+  .creator-quick { margin: 6px 0 0; gap: 5px; }
+  .creator-quick .pchip { font-size: 11.5px; padding: 5px 9px; border-radius: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sh-actions { display: flex; gap: 6px; margin-left: auto; }
 
   /* ---------- 설정: 안전원 관리 (기본은 이름 목록만 · '편집'을 누르면 순서/수정/삭제) ---------- */
@@ -949,9 +960,17 @@
       <button class="modal-close" onclick="closeShutdownModal()">✕</button>
     </div>
     <input type="hidden" id="shEditId" />
+    <div class="sh-reg-row" id="shRegRow" style="display:none">
+      <span>등록 일시</span><b id="shRegAt">-</b>
+    </div>
     <div class="field">
       <label>차단 일시 *</label>
       <input id="shDate" type="datetime-local" />
+    </div>
+    <div class="field" id="shCreatorField" style="display:none">
+      <label>등록자 (차단자) <span class="muted-sm">— 등록된 안전원에서 고르거나 직접 입력</span></label>
+      <input id="shCreatorName" type="text" placeholder="예: 홍길동" autocomplete="off" oninput="syncCreatorChips()" />
+      <div id="shCreatorQuick" class="chip-pick creator-quick" style="display:none"></div>
     </div>
     <div class="field">
       <label>블록 선택 <span class="muted-sm">— 블록을 고른 뒤 밸브를 담으세요 (여러 블록을 한 건으로 등록)</span></label>
@@ -1000,7 +1019,7 @@
       <label>메모 (선택)</label>
       <input id="shNote" type="text" placeholder="예: 소방서 통보 완료, 2시간 내 복구 예정" />
     </div>
-    <button class="btn-full" onclick="saveShutdown()">저장</button>
+    <button id="shSaveBtn" class="btn-full" onclick="saveShutdown()">저장</button>
     <button id="shDelBtn" class="btn-full danger" style="display:none" onclick="askDeleteShutdownFromModal()">이 차단 건 삭제</button>
   </div>
 </div>
@@ -1049,7 +1068,7 @@
       <label>상태</label>
       <div id="fxStatusPick" class="chip-pick" style="margin-bottom:0"></div>
     </div>
-    <button class="btn-full" onclick="saveFault()">저장</button>
+    <button id="fxSaveBtn" class="btn-full" onclick="saveFault()">저장</button>
     <button id="fxDelBtn" class="btn-full danger" style="display:none" onclick="askDeleteFaultFromModal()">이 소화전 고장 기록 삭제</button>
   </div>
 </div>
@@ -1063,7 +1082,7 @@
     </div>
     <input type="hidden" id="workerEditId" />
     <div class="field"><label>이름 *</label><input id="workerName" type="text" placeholder="이름 입력" /></div>
-    <button class="btn-full" onclick="saveWorker()">저장</button>
+    <button id="workerSaveBtn" class="btn-full" onclick="saveWorker()">저장</button>
   </div>
 </div>
 
@@ -2391,7 +2410,7 @@ function renderShutdownCard(s) {
         return '<span class="' + (it.reopened ? 'vopen' : 'vname') + '">' + esc(it.valve_name) + '</span>';
       }).join('<span class="vsep">, </span>')
     : '등록된 밸브 없음';
-  /* 요약(접힘) 카드: 블록·사유·상태 · 밸브 요약 · 등록자/시간 · 펼침 화살표 */
+  /* 요약(접힘) 카드: 블록·사유·상태 · 밸브 요약 · 차단자/차단 일시 · 펼침 화살표 */
   var html = '<div class="sh-card ' + cls + '" onclick="toggleCardExpand(' + jsa(s.id) + ')">';
   html += '<div class="sh-head"><div class="sh-title">' +
     '<span class="block-badge">' + esc(s.block_name) + '</span>' +
@@ -2402,8 +2421,8 @@ function renderShutdownCard(s) {
     '<span class="sh-vsum">' + (names.length ? vsum : esc(vsum)) +
       '<span class="sh-vcnt">(' + st.opened + '/' + st.total + ' 개방)</span></span></div>';
   html += '<div class="sh-sub">' +
-    '<span class="sh-by">등록 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) +
-    ' · ' + fmtShort(s.created_at || s.shutdown_at) + '</span>' +
+    '<span class="sh-by">차단 ' + esc(workerText(s.created_by_name, s.created_by_emp_no)) +
+    ' · ' + fmtShort(s.shutdown_at || s.created_at) + '</span>' +
     (nt.vendor ? '<span class="sh-vendor-chip">🏢 ' + esc(nt.vendor) + '</span>' : '') +
     '</div>';
   /* 펼침: 진행률 · 밸브 가로 그리드 · 업체/최초 차단자/메모 · 수정/삭제 */
@@ -2905,6 +2924,7 @@ function hydDiffText(b, a) {
 }
 async function saveFault() {
   if (!needAuth()) return;
+  if (saving) return;
   var a = actor();
   var editId = document.getElementById('fxEditId').value;
   var num = String(state.faultPick || '').trim();
@@ -2928,6 +2948,7 @@ async function saveFault() {
 
   var now = nowIso();
   var blockName = HYD_PREFIX + num;
+  setSaving(true, 'fxSaveBtn');
   try {
     if (editId) {
       var f = hydById(editId);
@@ -2994,6 +3015,8 @@ async function saveFault() {
     toast(num + ' 소화전 고장을 등록했습니다.');
   } catch (e) {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
+  } finally {
+    setSaving(false, 'fxSaveBtn');
   }
 }
 /* 수정 내역에 고장 이력 남기기 (action 은 DB CHECK 제약 안의 값만 사용) */
@@ -3524,6 +3547,17 @@ function openShutdownModal(id) {
   document.getElementById('shEditId').value = editing ? editing.id : '';
   document.getElementById('shTitle').textContent = editing ? '차단 정보 수정' : '차단 등록';
   document.getElementById('shDate').value = toLocalInputValue(editing ? editing.shutdown_at : null);
+  /* 등록 일시 · 등록자(차단자) 변경은 수정 모드에서만 표시 (새 등록은 현재 안전원으로 자동 기록) */
+  document.getElementById('shRegRow').style.display = editing ? 'flex' : 'none';
+  document.getElementById('shRegAt').textContent = editing ? fmtDateTime(editing.created_at) : '';
+  document.getElementById('shCreatorField').style.display = editing ? 'block' : 'none';
+  document.getElementById('shCreatorName').value = editing ? (editing.created_by_name || '') : '';
+  if (editing) {
+    renderCreatorQuick();
+  } else {
+    var cq = document.getElementById('shCreatorQuick');
+    if (cq) { cq.innerHTML = ''; cq.style.display = 'none'; }
+  }
 
   document.getElementById('shBlockSearch').value = '';
   document.getElementById('shBlockJump').value = '';
@@ -4264,12 +4298,78 @@ function syncVendorChips() {
     c.classList.toggle('on', !!v && c.getAttribute('data-vendor') === v);
   });
 }
+/* ---------- 수정 모달: 등록자(차단자) 변경 ----------
+   · 등록된 안전원(state.data.workers)을 빠른 선택 칩으로 제공하고 직접 입력도 허용한다.
+   · 이름을 바꾸면 등록된 안전원과 같은 이름일 때 그 사번을 함께 맞추고, 아니면 사번은 비운다.
+   · 이름을 비우거나 그대로 두면 기존 등록자·사번을 그대로 유지한다. */
+function creatorQuickList() {
+  var out = [], seen = {};
+  (workersSorted() || []).forEach(function (w) {
+    var name = String((w && w.name) || '').trim();
+    if (!name) return;
+    var key = name.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = 1;
+    out.push(name);
+  });
+  return out;
+}
+function renderCreatorQuick() {
+  var box = document.getElementById('shCreatorQuick');
+  if (!box) return;
+  var list = creatorQuickList();
+  if (!list.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.innerHTML = list.map(function (n) {
+    return '<button type="button" class="pchip" data-creator="' + esc(n) + '"' +
+      ' onclick="setCreator(' + jsa(n) + ')">' + esc(n) + '</button>';
+  }).join('');
+  box.style.display = 'flex';
+  syncCreatorChips();
+}
+function setCreator(name) {
+  var el = document.getElementById('shCreatorName');
+  if (!el) return;
+  el.value = String(name == null ? '' : name).trim();
+  syncCreatorChips();
+}
+function syncCreatorChips() {
+  var el = document.getElementById('shCreatorName');
+  var v = String((el && el.value) || '').trim().toLowerCase();
+  document.querySelectorAll('#shCreatorQuick .pchip').forEach(function (c) {
+    var t = String(c.getAttribute('data-creator') || '').trim().toLowerCase();
+    c.classList.toggle('on', !!v && t === v);
+  });
+}
+function resolveEditedCreator(inputName, origName, origEmpNo) {
+  var name = String(inputName == null ? '' : inputName).trim();
+  if (!name) return { name: origName || '', emp_no: origEmpNo || '' };
+  if (name === String(origName || '').trim()) return { name: origName || name, emp_no: origEmpNo || '' };
+  var lower = name.toLowerCase();
+  var ws = state.data.workers || [];
+  for (var i = 0; i < ws.length; i++) {
+    if (String((ws[i] && ws[i].name) || '').trim().toLowerCase() === lower) {
+      return { name: String(ws[i].name || name), emp_no: ws[i].emp_no || '' };
+    }
+  }
+  return { name: name, emp_no: '' };
+}
 function closeShutdownModal() {
   document.getElementById('shModal').classList.remove('open');
   syncSettle();   /* 열린 동안 보류한 최신 데이터를 닫힌 직후 반영 */
 }
+/* 저장 연타 방지: 저장 중에는 재진입을 막고 저장 버튼을 비활성화한다 (finally 에서 항상 해제) */
+var saving = false;
+function setSaving(on, btnIds) {
+  saving = !!on;
+  var ids = typeof btnIds === 'string' ? [btnIds] : (btnIds || []);
+  ids.forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.disabled = !!on;
+  });
+}
 async function saveShutdown() {
   if (!needAuth()) return;
+  if (saving) return;
   var a = actor();
   var editId = document.getElementById('shEditId').value;
   var dt = document.getElementById('shDate').value;
@@ -4308,16 +4408,22 @@ async function saveShutdown() {
   var now = nowIso();
   var removedForCheck = [];
 
+  setSaving(true, 'shSaveBtn');
   try {
     if (isLive()) {
       if (editId) {
         var sh = shutdownById(editId);
         if (!sh) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
+        var creator = resolveEditedCreator(
+          (document.getElementById('shCreatorName').value || ''),
+          sh.created_by_name, sh.created_by_emp_no);
         var bs = parseNote(sh.note);
         var before = { block_name: sh.block_name, reason: sh.reason, shutdown_at: sh.shutdown_at,
-          vendor: bs.vendor, vendor_contact: bs.vendor_contact, memo: bs.memo };
+          vendor: bs.vendor, vendor_contact: bs.vendor_contact, memo: bs.memo,
+          creator: sh.created_by_name || '' };
         var after = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
-          vendor: vendor, vendor_contact: vendorContact, memo: memo };
+          vendor: vendor, vendor_contact: vendorContact, memo: memo,
+          creator: creator.name || '' };
         var existing = itemsOf(editId);
         var plan = planValveSync(existing, valves);
         var added = plan.added;
@@ -4328,7 +4434,8 @@ async function saveShutdown() {
           .filter(function (n) { return valves.indexOf(n) >= 0; }));
         await sbPatch('valve_shutdowns', editId, {
           block_id: blockId || null, block_name: blockName, reason: reason,
-          shutdown_at: shutdownAt, note: note, updated_at: now
+          shutdown_at: shutdownAt, note: note, updated_at: now,
+          created_by_name: creator.name || '', created_by_emp_no: creator.emp_no || ''
         });
         for (var i = 0; i < removed.length; i++) {
           if (!removed[i].id) continue;
@@ -4376,11 +4483,16 @@ async function saveShutdown() {
       if (editId) {
         var sh2 = shutdownById(editId);
         if (!sh2) throw new Error('수정할 차단 건을 찾을 수 없습니다.');
+        var creator2 = resolveEditedCreator(
+          (document.getElementById('shCreatorName').value || ''),
+          sh2.created_by_name, sh2.created_by_emp_no);
         var bs2 = parseNote(sh2.note);
         var before2 = { block_name: sh2.block_name, reason: sh2.reason, shutdown_at: sh2.shutdown_at,
-          vendor: bs2.vendor, vendor_contact: bs2.vendor_contact, memo: bs2.memo };
+          vendor: bs2.vendor, vendor_contact: bs2.vendor_contact, memo: bs2.memo,
+          creator: sh2.created_by_name || '' };
         var after2 = { block_name: blockName, reason: reason, shutdown_at: shutdownAt,
-          vendor: vendor, vendor_contact: vendorContact, memo: memo };
+          vendor: vendor, vendor_contact: vendorContact, memo: memo,
+          creator: creator2.name || '' };
         var exist2 = itemsOf(editId);
         var plan2 = planValveSync(exist2, valves);
         var added2 = plan2.added;
@@ -4389,6 +4501,8 @@ async function saveShutdown() {
           .filter(function (n) { return valves.indexOf(n) < 0; }));
         var dupCleaned2 = uniqueNames(removed2.map(function (r) { return r.valve_name; })
           .filter(function (n) { return valves.indexOf(n) >= 0; }));
+        sh2.created_by_name = creator2.name || '';
+        sh2.created_by_emp_no = creator2.emp_no || '';
         sh2.block_id = blockId;
         sh2.block_name = blockName;
         sh2.reason = reason;
@@ -4435,6 +4549,8 @@ async function saveShutdown() {
     }
   } catch (e) {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
+  } finally {
+    setSaving(false, 'shSaveBtn');
   }
 }
 function uniqueNames(list) {
@@ -4476,6 +4592,9 @@ function diffText(before, after, addedNames, removedNames) {
   var qv = function (v) { return v ? ("'" + v + "'") : '-'; };
   if (fmtDateTime(before.shutdown_at) !== fmtDateTime(after.shutdown_at)) {
     parts.push('차단 일시 ' + fmtDateTime(before.shutdown_at) + ' → ' + fmtDateTime(after.shutdown_at));
+  }
+  if ((before.creator || '') !== (after.creator || '')) {
+    parts.push('등록자 ' + qv(before.creator) + ' → ' + qv(after.creator));
   }
   if (before.block_name !== after.block_name) parts.push('블록 ' + before.block_name + ' → ' + after.block_name);
   if ((before.reason || '') !== (after.reason || '')) {
@@ -4749,6 +4868,7 @@ function closeWorkerModal() {
 }
 async function saveWorker() {
   if (!needAuth()) return;
+  if (saving) return;
   var id = document.getElementById('workerEditId').value;
   var name = (document.getElementById('workerName').value || '').trim();
   if (!name) { toast('이름을 입력해 주세요.'); return; }
@@ -4762,6 +4882,7 @@ async function saveWorker() {
   var prev = id ? (state.data.workers || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
   var emp = prev ? String(prev.emp_no || '') : '';
   var row = { emp_no: emp, name: name };
+  setSaving(true, 'workerSaveBtn');
   try {
     if (isLive()) {
       if (id) await sbPatch('valve_workers', id, row);
@@ -4784,6 +4905,7 @@ async function saveWorker() {
     closeWorkerModal();
     toast('안전원 정보를 저장했습니다.');
   } catch (e) { toast('저장 실패: ' + (e && e.message ? e.message : e)); }
+  finally { setSaving(false, 'workerSaveBtn'); }
 }
 function addWorkerInline() {
   if (!needAuth()) return;
@@ -5789,6 +5911,9 @@ window.__app = {
   itemsOf: itemsOf, valvesOfBlock: valvesOfBlock, sortedBlocks: sortedBlocks, addLog: addLog,
   diffText: diffText, fmtDateTime: fmtDateTime, workerText: workerText, qrBase: qrBase,
   parseNote: parseNote, buildNote: buildNote, vendorLogText: vendorLogText,
+  renderCreatorQuick: renderCreatorQuick, setCreator: setCreator, syncCreatorChips: syncCreatorChips,
+  creatorQuickList: creatorQuickList, resolveEditedCreator: resolveEditedCreator,
+  saving: function () { return saving; }, setSaving: setSaving,
   planValveSync: planValveSync, uniqueNames: uniqueNames, syncReasonChips: syncReasonChips,
   cleanBlockReason: cleanBlockReason, blockReasonList: blockReasonList, renderBlockReasonQuick: renderBlockReasonQuick,
   rememberBlockReason: rememberBlockReason, dismissBlockReason: dismissBlockReason,
