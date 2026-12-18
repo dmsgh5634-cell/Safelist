@@ -675,6 +675,24 @@
   .fx-card.repairing { border-left-color: #f59e0b; }
   .fx-card.fixed { border-left-color: var(--success); opacity: 0.9; }
   .fx-card.open { box-shadow: 0 2px 10px rgba(16,24,40,0.09); }
+  /* ---------- 신규 등록 카드 깜박임 하이라이트 (등록 직후 1회만) ----------
+     테두리 링과 배경이 번갈아 깜박여 어느 카드가 방금 등록된 것인지 바로 보이게 한다. */
+  @keyframes highlight-flash {
+    0%   { background-color: #fff3bf; box-shadow: 0 0 0 3px rgba(245,158,11,0.9), 0 1px 3px rgba(16,24,40,0.04); }
+    20%  { background-color: var(--surface); box-shadow: 0 0 0 0 rgba(245,158,11,0), 0 1px 3px rgba(16,24,40,0.04); }
+    40%  { background-color: #fff3bf; box-shadow: 0 0 0 3px rgba(245,158,11,0.9), 0 1px 3px rgba(16,24,40,0.04); }
+    60%  { background-color: var(--surface); box-shadow: 0 0 0 0 rgba(245,158,11,0), 0 1px 3px rgba(16,24,40,0.04); }
+    80%  { background-color: #fff3bf; box-shadow: 0 0 0 3px rgba(245,158,11,0.9), 0 1px 3px rgba(16,24,40,0.04); }
+    100% { background-color: var(--surface); box-shadow: 0 0 0 0 rgba(245,158,11,0), 0 1px 3px rgba(16,24,40,0.04); }
+  }
+  .sh-card.highlight-flash, .fx-card.highlight-flash {
+    animation: highlight-flash 2.6s ease-in-out 1 both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sh-card.highlight-flash, .fx-card.highlight-flash {
+      animation: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.8);
+    }
+  }
   .fx-num {
     background: var(--primary); color: #fff; font-size: 12px; font-weight: 800;
     padding: 3px 8px; border-radius: 7px; white-space: nowrap;
@@ -914,11 +932,11 @@
   <button class="nav-btn active" data-tab="status" onclick="switchTab('status')">
     <span class="nav-icon">🚒</span><span class="nav-label">차단 현황</span>
   </button>
-  <button class="nav-btn" data-tab="faults" onclick="switchTab('faults')">
-    <span class="nav-icon hyd"><svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="2.4" r="1.15"/><path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/><rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/><rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/><rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/></svg></span><span class="nav-label">소화전 고장</span>
-  </button>
   <button class="nav-btn" data-tab="blocks" onclick="switchTab('blocks')">
     <span class="nav-icon">🚧</span><span class="nav-label">블록 현황</span>
+  </button>
+  <button class="nav-btn" data-tab="faults" onclick="switchTab('faults')">
+    <span class="nav-icon hyd"><svg class="hyd-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="2.4" r="1.15"/><path d="M8.4 6.8c0-2.5 1.6-3.9 3.6-3.9s3.6 1.4 3.6 3.9z"/><rect x="8.4" y="6.8" width="7.2" height="10.6" rx="1.7"/><rect x="3.5" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="15.6" y="9.1" width="4.9" height="3" rx="1.2"/><rect x="6.1" y="17.4" width="11.8" height="2.3" rx="1"/><rect x="4.6" y="19.7" width="14.8" height="2.3" rx="1.1"/></svg></span><span class="nav-label">소화전 고장</span>
   </button>
   <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
     <span class="nav-icon">🕒</span><span class="nav-label">수정 내역</span>
@@ -2326,6 +2344,7 @@ function render() {
     syncSettingsDrawer();
     restorePageScroll(pageY);
     syncSettle();   /* 자동 동기화가 보류해 둔 최신 데이터가 있으면 지금 반영(입력 중이면 그대로 보류) */
+    applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
     return;
   }
 
@@ -2344,6 +2363,107 @@ function render() {
   syncSettingsDrawer();
   restorePageScroll(pageY);
   syncSettle();
+  applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
+}
+/* ---------------- 신규 등록 카드로 이동 + 깜박임 (1회만) --------------
+   · 신규 등록 직후에만 호출한다(수정 저장 시에는 호출하지 않아 과한 이동이 없다).
+   · 카드를 가리는 필터(블록·기간·고장 상태)가 켜져 있으면 풀어서 방금 등록한 건이 바로 보이게 한다.
+   · 5초 자동 동기화 재렌더 때 다시 깜박이지 않도록 대기 상태를 한 번 쓰고 비운다.
+   ---------------------------------------------------------------- */
+var HIGHLIGHT_MS = 2600;
+var REVEAL = { kind: '', id: '', timer: null, seq: 0 };
+/* 카드 DOM id — renderShutdownCard / renderFaultCard 가 카드 루트에 붙인다 */
+function newCardDomId(kind, id) {
+  return (kind === 'fault' ? 'fxCard-' : 'shCard-') + String(id == null ? '' : id);
+}
+/* 모바일 5탭에서 카드가 있는 탭으로 맞춘다 (데스크탑 3분할은 세 칼럼이 한 화면에 다 있다) */
+function revealEnsureTab(kind) {
+  var want = (kind === 'fault') ? 'faults' : 'status';
+  if (isDesktop() || state.tab === want) return;
+  state.tab = want;
+  if (want !== 'settings') state.workerEdit = false;
+  try { localStorage.setItem(LS.tab, want); } catch (e) {}
+  try { sessionStorage.setItem(LS.tab, want); } catch (e) {}
+  try {
+    var h = '#tab=' + want;
+    if (String(location.hash || '') !== h) history.replaceState(null, '', location.pathname + location.search + h);
+  } catch (e) {}
+}
+/* 방금 등록한 차단 건을 가리는 필터를 풀고, 푼 필터 이름을 돌려준다 */
+function revealClearShutdownFilters(s) {
+  var f = state.filters, cleared = [];
+  if (f.block !== 'all' && !shutdownMatchesBlock(s, f.block)) { f.block = 'all'; cleared.push('블록'); }
+  var range = periodRange(f.period);
+  if (range) {
+    var t = new Date(s.shutdown_at || s.created_at).getTime();
+    if (!(t >= range[0] && t <= range[1])) { f.period = 'all'; f.from = ''; f.to = ''; cleared.push('기간'); }
+  }
+  return cleared;
+}
+/* 방금 등록한 고장 건을 가리는 필터를 풀고, 푼 필터 이름을 돌려준다 */
+function revealClearFaultFilters(f) {
+  var cleared = [];
+  if (state.faultBlock !== 'all' && String(f.block || '') !== String(state.faultBlock)) {
+    state.faultBlock = 'all'; cleared.push('블록');
+  }
+  if (state.faultFilter !== 'all' && f.status !== state.faultFilter) {
+    state.faultFilter = 'all'; cleared.push('상태');
+  }
+  /* 수리완료로 등록한 건은 '수리완료' 섹션이 접혀 있으면 보이지 않으므로 펼친다 */
+  if (f.status === 'fixed' && state.faultFilter !== 'fixed' && !state.faultDoneOpen) state.faultDoneOpen = true;
+  return cleared;
+}
+function revealFilterNote(cleared) {
+  if (!cleared || !cleared.length) return '';
+  return ' 화면에서 가려지지 않도록 ' + cleared.join('·') + ' 필터를 해제했습니다.';
+}
+/* 대기 상태만 걸어 두고 실제 이동·깜박임은 이어지는 render() 끝에서 1회 적용 */
+function requestCardReveal(kind, id) {
+  REVEAL.kind = (kind === 'fault') ? 'fault' : 'shutdown';
+  REVEAL.id = String(id == null ? '' : id);
+}
+function revealNewShutdown(id) {
+  var s = shutdownById(id);
+  if (!s) return '';
+  var cleared = revealClearShutdownFilters(s);
+  revealEnsureTab('shutdown');
+  requestCardReveal('shutdown', id);
+  render();
+  return revealFilterNote(cleared);
+}
+function revealNewFault(id) {
+  var f = hydById(id);
+  if (!f) return '';
+  var cleared = revealClearFaultFilters(f);
+  revealEnsureTab('fault');
+  requestCardReveal('fault', id);
+  render();
+  return revealFilterNote(cleared);
+}
+/* render() 끝에서 호출 — 대기 중인 카드로 부드럽게 이동하고 약 2.6초 깜박인 뒤 클래스를 지운다 */
+function applyRevealHighlight() {
+  if (!REVEAL.kind || !REVEAL.id) return;
+  var kind = REVEAL.kind, id = REVEAL.id;
+  REVEAL.kind = '';
+  REVEAL.id = '';   /* 1회 트리거: 자동 동기화 재렌더에서 같은 깜박임이 반복되지 않도록 즉시 비운다 */
+  if (REVEAL.timer !== null) { try { clearTimeout(REVEAL.timer); } catch (e) {} REVEAL.timer = null; }
+  var el = null;
+  try { el = document.getElementById(newCardDomId(kind, id)); } catch (e) { el = null; }
+  if (!el || !el.classList) return;
+  try { el.classList.remove('highlight-flash'); el.classList.add('highlight-flash'); } catch (e) {}
+  try {
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } catch (e) {}
+  var seq = ++REVEAL.seq;
+  try {
+    REVEAL.timer = setTimeout(function () {
+      REVEAL.timer = null;
+      if (seq !== REVEAL.seq) return;
+      try { el.classList.remove('highlight-flash'); } catch (e) {}
+    }, HIGHLIGHT_MS);
+  } catch (e) {}
 }
 function renderNavDot() {
   var all = state.data.shutdowns || [];
@@ -2468,7 +2588,7 @@ function renderShutdownCard(s) {
       }).join('<span class="vsep">, </span>')
     : '등록된 밸브 없음';
   /* 요약(접힘) 카드: 블록·사유·상태 · 밸브 요약 · 차단자/차단 일시 · 펼침 화살표 */
-  var html = '<div class="sh-card ' + cls + '" onclick="toggleCardExpand(' + jsa(s.id) + ')">';
+  var html = '<div class="sh-card ' + cls + '" id="' + esc(newCardDomId('shutdown', s.id)) + '" onclick="toggleCardExpand(' + jsa(s.id) + ')">';
   html += '<div class="sh-head"><div class="sh-title">' +
     '<span class="block-badge">' + esc(s.block_name) + '</span>' +
     '<span class="sh-reason-inline">🛠 ' + esc(s.reason || '사유 미기재') + '</span>' +
@@ -2637,7 +2757,7 @@ function renderFaults() {
 function renderFaultCard(f) {
   var st = HYD_STATUS[f.status] || HYD_STATUS.broken;
   var open = !!(state.expandedFaults && state.expandedFaults[String(f.id)]);
-  var html = '<div class="fx-card ' + f.status + (open ? ' open' : '') + '" onclick="toggleFaultExpand(' + jsa(f.id) + ')">';
+  var html = '<div class="fx-card ' + f.status + (open ? ' open' : '') + '" id="' + esc(newCardDomId('fault', f.id)) + '" onclick="toggleFaultExpand(' + jsa(f.id) + ')">';
   html += '<div class="sh-head"><div class="sh-title">' +
     '<span class="fx-num">' + esc(f.num) + '</span>' +
     (f.block ? '<span class="fx-block">' + esc(f.block) + '</span>' : '') +
@@ -2998,6 +3118,7 @@ async function saveFault() {
   var status = HYD_STATUS[state.faultStatusPick] ? state.faultStatusPick : 'broken';
   if (!num) { toast('소화전 번호를 선택해 주세요.'); return; }
   if (!reason) { toast('고장 사유를 입력해 주세요.'); return; }
+  var revealNote = '';   /* 필터를 풀었을 때 토스트에 덧붙이는 설명 */
 
   /* 같은 번호에 진행 중(고장·수리중) 기록이 있으면 중복 등록을 막는다 */
   var dup = (state.data.hydrants || []).filter(function (r) {
@@ -3062,6 +3183,7 @@ async function saveFault() {
       rememberFaultReason(reason);
       closeFaultModal();
       await loadData();
+      revealNote = revealNewFault(newId);   /* 신규 등록 직후 카드로 이동·깜박임 */
     } else {
       var id = uid();
       state.data.hydrants.unshift({
@@ -3075,9 +3197,9 @@ async function saveFault() {
       rememberFaultReason(reason);
       closeFaultModal();
       saveLocal();
-      render();
+      revealNote = revealNewFault(id);   /* 신규 등록 직후 카드로 이동·깜박임 */
     }
-    toast(num + ' 소화전 고장을 등록했습니다.');
+    toast(num + ' 소화전 고장을 등록했습니다.' + revealNote);
   } catch (e) {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
   } finally {
@@ -4316,6 +4438,8 @@ async function saveShutdown() {
   var blockId = blockIds.length === 1 ? blockIds[0] : '';
   var now = nowIso();
   var removedForCheck = [];
+  var createdId = null;   /* 신규 등록으로 만들어진 차단 건 id — 등록 직후 카드 이동·깜박임용 */
+  var revealNote = '';    /* 필터를 풀었을 때 토스트에 덧붙이는 설명 */
 
   setSaving(true, 'shSaveBtn');
   try {
@@ -4367,6 +4491,7 @@ async function saveShutdown() {
         }]);
         var newId = (res && res[0] && res[0].id) || null;
         if (!newId) throw new Error('차단 건 생성 결과를 받지 못했습니다.');
+        createdId = newId;
         await sbInsert('valve_shutdown_items', valves.map(function (n, idx) {
           return { shutdown_id: newId, valve_name: n, sort_order: idx };
         }));
@@ -4378,6 +4503,8 @@ async function saveShutdown() {
       closeShutdownModal();
       rememberVendor(vendor);
       await loadData();
+      /* 신규 등록일 때만: 가리는 필터를 풀고 방금 만든 카드로 이동·깜박임 (수정 저장은 그대로) */
+      if (!editId && createdId) revealNote = revealNewShutdown(createdId);
       var deleteLeft = false;
       if (editId && removedForCheck.length) {
         var leftIds = {};
@@ -4386,7 +4513,7 @@ async function saveShutdown() {
       }
       toast(deleteLeft
         ? '밸브 삭제가 반영되지 않았습니다. 잠시 후 새로고침해 확인해 주세요.'
-        : (editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.'));
+        : (editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.' + revealNote));
     } else {
       if (editId) {
         var sh2 = shutdownById(editId);
@@ -4431,6 +4558,7 @@ async function saveShutdown() {
         if (diff2) await addLog({ action: 'edit', shutdown_id: editId, block_name: blockName, detail: diff2 });
       } else {
         var id = uid();
+        createdId = id;
         state.data.shutdowns.unshift({
           id: id, block_id: blockId, block_name: blockName, reason: reason,
           shutdown_at: shutdownAt, note: note,
@@ -4451,8 +4579,10 @@ async function saveShutdown() {
       closeShutdownModal();
       rememberVendor(vendor);
       saveLocal();
-      render();
-      toast(editId ? '차단 정보를 수정했습니다.' : '차단을 등록했습니다.');
+      /* 신규 등록일 때만: 카드로 이동·깜박임 (수정 저장은 기존처럼 재렌더만) */
+      if (!editId && createdId) revealNote = revealNewShutdown(createdId);
+      else render();
+      toast(editId ? '차단 정보를 수정했습니다.' : ('차단을 등록했습니다.' + revealNote));
     }
   } catch (e) {
     toast('저장 실패: ' + (e && e.message ? e.message : e));
@@ -5928,6 +6058,12 @@ window.__app = {
   faultReasonCacheRead: faultReasonCacheRead, faultReasonDismissedRead: faultReasonDismissedRead,
   addHydLog: addHydLog, setFaultStatus: setFaultStatus, askDeleteFault: askDeleteFault, deleteFault: deleteFault,
   fabAction: fabAction, paintNav: paintNav,
+  /* 신규 등록 카드 이동 · 깜박임 하이라이트 */
+  REVEAL: REVEAL, HIGHLIGHT_MS: HIGHLIGHT_MS, newCardDomId: newCardDomId,
+  requestCardReveal: requestCardReveal, applyRevealHighlight: applyRevealHighlight,
+  revealNewShutdown: revealNewShutdown, revealNewFault: revealNewFault,
+  revealEnsureTab: revealEnsureTab, revealClearShutdownFilters: revealClearShutdownFilters,
+  revealClearFaultFilters: revealClearFaultFilters, revealFilterNote: revealFilterNote,
   /* 데스크탑 3분할 모드 · 설정 드로어 */
   DESK_QUERY: DESK_QUERY, isDesktop: isDesktop, renderDesktop: renderDesktop, setDeskRight: setDeskRight,
   openSettingsDrawer: openSettingsDrawer, closeSettingsDrawer: closeSettingsDrawer, toggleSettingsDrawer: toggleSettingsDrawer,
