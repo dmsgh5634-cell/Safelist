@@ -1057,7 +1057,7 @@
     </div>
     <input type="hidden" id="fxEditId" />
     <div class="field">
-      <label>블록 선택 <span class="muted-sm">— 소화전 번호의 앞자리 (1~66블록)</span></label>
+      <label>블록 선택 <span class="muted-sm">— 소화전 번호의 앞자리 (1~67블록)</span></label>
       <div class="inline-add" style="margin-bottom:6px">
         <input id="fxBlockSearch" type="search" placeholder="블록 검색 (예: 12)" oninput="filterFaultBlockPicker()" />
         <input id="fxBlockJump" type="text" inputmode="numeric" placeholder="번호" style="max-width:74px" onkeydown="if(event.key==='Enter'){event.preventDefault();jumpToFaultBlock();}" />
@@ -1408,9 +1408,9 @@ function seedData() {
     /* 안전원은 비워 둡니다. 현장에서 직접 등록(이름만으로도 가능)합니다. */
     workers: [],
     blocks: (function () {
-      /* 1블록 ~ 66블록 기본 탑재 (숫자 순 정렬) */
+      /* 1블록 ~ 67블록 기본 탑재 (숫자 순 정렬) */
       var out = [];
-      for (var i = 1; i <= 66; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
+      for (var i = 1; i <= 67; i++) out.push({ id: 'blk-' + i, name: i + '블록', sort_order: i });
       return out;
     })(),
     /* 예시 밸브 시드는 두지 않습니다. 밸브는 현장에서 직접 추가합니다. */
@@ -1985,7 +1985,7 @@ function blockByName(name) {
   }
   return null;
 }
-/* 숫자 순 정렬 (1, 2, ..., 10, ..., 66) — '10블록'이 '2블록' 앞에 오지 않도록 */
+/* 숫자 순 정렬 (1, 2, ..., 10, ..., 67) — '10블록'이 '2블록' 앞에 오지 않도록 */
 function cmpBlocks(a, b) {
   var na = blockNumOf(a.name), nb = blockNumOf(b.name);
   if (na !== null && nb !== null && na !== nb) return na - nb;
@@ -3492,7 +3492,7 @@ function renderBlockMasterCard() {
   html += '</div>';
   html += '<div id="blockEmpty" class="muted-sm" style="display:none; padding:6px 2px">일치하는 블록이 없습니다.</div>';
   html += '<div class="inline-add" style="margin-top:10px">' +
-    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 67블록)">' +
+    '<input id="newBlockName" type="text" placeholder="블록 추가 (예: 68블록)">' +
     '<button onclick="addBlockInline()">추가</button></div></div></div>';
   return html;
 }

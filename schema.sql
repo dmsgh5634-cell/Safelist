@@ -227,7 +227,7 @@ grant select on public.valve_shutdown_status to anon, authenticated;
 
 -- ------------------------------------------------------------
 -- 10. 기본 데이터 (블록만)
---    · 블록은 1블록~66블록을 숫자 순(sort_order = 블록 번호)으로 기본 탑재합니다.
+--    · 블록은 1블록~67블록을 숫자 순(sort_order = 블록 번호)으로 기본 탑재합니다.
 --    · 밸브(valve_valves)는 예시 데이터를 넣지 않습니다.
 --      앱의 차단 등록 모달 또는 설정 탭의 밸브 마스터 관리에서 직접 추가하세요.
 --    · 안전원(valve_workers)는 예시 인물을 넣지 않습니다.
@@ -236,7 +236,7 @@ grant select on public.valve_shutdown_status to anon, authenticated;
 -- ------------------------------------------------------------
 insert into public.valve_blocks (name, sort_order)
 select s.n::text || '블록', s.n
-from generate_series(1, 66) as s(n)
+from generate_series(1, 67) as s(n)
 where not exists (
   select 1 from public.valve_blocks b where lower(b.name) = lower(s.n::text || '블록')
 );
