@@ -1119,6 +1119,13 @@
       <button class="modal-close" onclick="closeFaultModal()">✕</button>
     </div>
     <input type="hidden" id="fxEditId" />
+    <div class="sh-reg-row" id="fxRegRow" style="display:none">
+      <span>등록 일시</span><b id="fxRegAt">-</b>
+    </div>
+    <div class="field">
+      <label>고장 일시 *</label>
+      <input id="fxDate" type="datetime-local" />
+    </div>
     <div class="field">
       <label>고장 대상 <span class="muted-sm">— 소화전 / 블록밸브 중 선택</span></label>
       <div id="fxKindPick" class="kind-pick"></div>
@@ -1629,6 +1636,9 @@ function hydrants() {
     return {
       id: r.id, num: num, block: hydBlockLabel(num), kind: normHydKind(n.k), kindLabel: hydKindLabel(n.k),
       reason: String(r.reason || ''), memo: n.memo, status: n.status, by: n.by, at: n.at,
+      /* fault_at = 사용자가 지정한 고장 일시(shutdown_at), 없으면 등록 일시(created_at).
+         created_at 은 시스템 등록 일시 그대로 유지한다. */
+      fault_at: r.shutdown_at || r.created_at || '',
       created_by_name: r.created_by_name || '', created_by_emp_no: r.created_by_emp_no || '',
       created_at: r.created_at || r.shutdown_at || '', updated_at: r.updated_at || '', raw: r
     };
@@ -1652,13 +1662,14 @@ function hydById(id) {
 /* ---------------- 3-2. 1달(30일) 이상 미해결 고장 판정 (공통 헬퍼) ----------------
    대상: 소화전 / 블록밸브 구분 없이 hydrants() 전체.
    조건: 상태가 수리완료(fixed)가 아니고(broken · repairing),
-         등록 시각(created_at, 없으면 raw.shutdown_at)부터 현재까지 30일 이상 경과. */
+         고장 일시(shutdown_at, 없으면 created_at)부터 현재까지 30일 이상 경과. */
 var FAULT_LONG_DAYS = 30;
 var FAULT_LONG_MS = 30 * 24 * 60 * 60 * 1000;
-/* 고장 행의 기준 시각(ms) — created_at, 없으면 raw.shutdown_at */
+/* 고장 행의 기준 시각(ms) — 고장 일시(shutdown_at, 없으면 created_at) 우선 */
 function faultCreatedTime(f) {
   if (!f) return 0;
-  var iso = f.created_at || (f.raw && f.raw.shutdown_at) || '';
+  var iso = f.fault_at || (f.raw && (f.raw.shutdown_at || f.raw.created_at)) ||
+    f.shutdown_at || f.created_at || '';
   var t = new Date(iso).getTime();
   return isNaN(t) ? 0 : t;
 }
@@ -2987,8 +2998,8 @@ function renderFaultCard(f) {
     html += '<div><span class="fx-overdue" title="1달 이상 미해결">⚠️ ' + faultElapsedDays(f) + '일 경과</span></div>';
   }
   if (f.memo) html += '<div class="fx-memo">📝 ' + esc(f.memo) + '</div>';
-  html += '<div class="fx-by">등록 ' + esc(workerText(f.created_by_name, f.created_by_emp_no)) +
-    ' · ' + fmtShort(f.created_at) +
+  html += '<div class="fx-by">고장 ' + esc(workerText(f.created_by_name, f.created_by_emp_no)) +
+    ' · ' + fmtShort(f.fault_at) +
     ((f.by || f.at)
       ? '<span class="fx-chg"> · 최근 변경 ' + esc(f.by || '-') + ' ' + fmtShort(f.at) + '</span>'
       : '') +
@@ -3016,6 +3027,7 @@ function renderFaultCard(f) {
       row('고장 사유', f.reason) +
       row('문제 메모', f.memo) +
       row('등록자', workerText(f.created_by_name, f.created_by_emp_no)) +
+      row('고장 일시', fmtDateTime(f.fault_at)) +
       row('등록 일시', fmtDateTime(f.created_at)) +
       row('최근 변경', (f.by || '-') + (f.at ? ' · ' + fmtDateTime(f.at) : '')) +
       '</div>';
@@ -3071,6 +3083,11 @@ function openFaultModal(id) {
   var editing = id ? hydById(id) : null;
   state.faultEditId = editing ? editing.id : '';
   document.getElementById('fxEditId').value = state.faultEditId;
+  /* 수정 모드에서만 실제 등록 일시(created_at) 안내
+     — 고장 일시 기본값: 신규는 현재 시각, 수정은 기존 고장 일시(shutdown_at, 없으면 created_at) */
+  document.getElementById('fxRegRow').style.display = editing ? 'flex' : 'none';
+  document.getElementById('fxRegAt').textContent = editing ? fmtDateTime(editing.created_at) : '';
+  document.getElementById('fxDate').value = toLocalInputValue(editing ? (editing.fault_at || editing.created_at || null) : null);
   state.faultKind = editing ? normHydKind(editing.kind) : 'hydrant';
   document.getElementById('fxBlockSearch').value = '';
   document.getElementById('fxBlockJump').value = '';
@@ -3357,6 +3374,9 @@ function renderFaultReasonQuick() {
 }
 function hydDiffText(b, a) {
   var parts = [];
+  if (fmtDateTime(b.fault_at) !== fmtDateTime(a.fault_at)) {
+    parts.push('고장 일시 ' + fmtDateTime(b.fault_at) + ' → ' + fmtDateTime(a.fault_at));
+  }
   if (normHydKind(b.kind) !== normHydKind(a.kind)) parts.push('대상 ' + hydKindLabel(b.kind) + ' → ' + hydKindLabel(a.kind));
   if (String(b.num) !== String(a.num)) parts.push('번호 ' + b.num + ' → ' + a.num);
   if ((b.reason || '') !== (a.reason || '')) parts.push('사유 "' + (b.reason || '-') + '" → "' + (a.reason || '-') + '"');
@@ -3371,6 +3391,9 @@ async function saveFault() {
   if (saving) return;
   var a = actor();
   var editId = document.getElementById('fxEditId').value;
+  var dt = document.getElementById('fxDate').value;
+  var faultD = dt ? new Date(dt) : null;
+  var faultAt = (faultD && !isNaN(faultD.getTime())) ? faultD.toISOString() : '';
   var num = String(state.faultPick || '').trim();
   var reason = String((document.getElementById('fxReason').value || '')).trim();
   var memo = String((document.getElementById('fxMemo').value || '')).trim();
@@ -3380,6 +3403,7 @@ async function saveFault() {
   var kindJosa = (kind === 'valve') ? '는' : '은';
   if (!num) { toast(klabel + ' 번호를 선택해 주세요.'); return; }
   if (!reason) { toast('고장 사유를 입력해 주세요.'); return; }
+  if (!faultAt) { toast('고장 일시를 선택해 주세요.'); return; }
   var revealNote = '';   /* 필터를 풀었을 때 토스트에 덧붙이는 설명 */
 
   /* 같은 대상·번호에 진행 중(고장·수리중) 기록이 있으면 중복 등록을 막는다 */
@@ -3403,8 +3427,8 @@ async function saveFault() {
     if (editId) {
       var f = hydById(editId);
       if (!f) throw new Error('수정할 고장 기록을 찾을 수 없습니다.');
-      var before = { kind: f.kind, num: f.num, reason: f.reason, memo: f.memo, status: f.status };
-      var after = { kind: kind, num: num, reason: reason, memo: memo, status: status };
+      var before = { kind: f.kind, num: f.num, reason: f.reason, memo: f.memo, status: f.status, fault_at: f.fault_at };
+      var after = { kind: kind, num: num, reason: reason, memo: memo, status: status, fault_at: faultAt };
       var diff = hydDiffText(before, after);
       if (!diff) { closeFaultModal(); toast('변경된 내용이 없습니다.'); return; }
       var statusChanged = (before.status !== status);
@@ -3413,7 +3437,7 @@ async function saveFault() {
       var note = buildHydNote(status, memo, changed ? (a.name || '') : (f.by || ''), changed ? now : (f.at || ''), kind);
       if (isLive()) {
         await sbPatch('valve_shutdowns', editId, {
-          block_id: null, block_name: blockName, reason: reason, note: note, updated_at: now
+          block_id: null, block_name: blockName, reason: reason, shutdown_at: faultAt, note: note, updated_at: now
         });
       } else {
         var rawRow = (state.data.hydrants || []).filter(function (r) { return String(r.id) === String(editId); })[0];
@@ -3421,6 +3445,7 @@ async function saveFault() {
           rawRow.block_id = null;
           rawRow.block_name = blockName;
           rawRow.reason = reason;
+          rawRow.shutdown_at = faultAt;
           rawRow.note = note;
           rawRow.updated_at = now;
         }
@@ -3440,7 +3465,7 @@ async function saveFault() {
     /* 신규 등록 */
     if (isLive()) {
       var res = await sbInsert('valve_shutdowns', [{
-        block_id: null, block_name: blockName, reason: reason, shutdown_at: now,
+        block_id: null, block_name: blockName, reason: reason, shutdown_at: faultAt,
         note: buildHydNote(status, memo, a.name || '', now, kind),
         created_by_emp_no: a.emp_no || '', created_by_name: a.name || ''
       }]);
@@ -3455,7 +3480,7 @@ async function saveFault() {
     } else {
       var id = uid();
       state.data.hydrants.unshift({
-        id: id, block_id: null, block_name: blockName, reason: reason, shutdown_at: now,
+        id: id, block_id: null, block_name: blockName, reason: reason, shutdown_at: faultAt,
         note: buildHydNote(status, memo, a.name || '', now, kind),
         created_by_emp_no: a.emp_no || '', created_by_name: a.name || '',
         created_at: now, updated_at: now
