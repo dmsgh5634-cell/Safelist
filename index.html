@@ -596,6 +596,8 @@
     color: #fff; background: var(--danger); border-radius: 999px;
     padding: 1px 4px; white-space: nowrap; letter-spacing: -0.2px;
   }
+  /* 두 자리 차단 개수(10차단 이상)도 셀 안에 들어가게 축소 */
+  .bmap-badge.wide { font-size: 7px; padding: 1px 2px; letter-spacing: -0.4px; }
   .bmap-legend {
     display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
     margin-top: 8px; font-size: 10.5px; color: var(--muted); line-height: 1.35;
@@ -972,6 +974,7 @@
     .bmap-cell { height: 34px; border-radius: 7px; }
     .bmap-num { font-size: 10px; }
     .bmap-badge { font-size: 7.5px; padding: 0.5px 3px; }
+    .bmap-badge.wide { font-size: 6.5px; padding: 0.5px 2px; }
     /* 펼친 카드 밸브 타일: 데스크탑은 4열 고정.
        좁은 칼럼(1024px)에서도 체크·밸브 번호·안전원·날짜·시간이
        말줄임 없이 한 칸에 들어가도록 여백·간격·글자 크기를 다듬는다 */
@@ -3882,7 +3885,7 @@ function renderBlocksMapCard() {
       ' aria-label="' + esc(c.name + (blocked ? ', ' + c.count + '개 차단' : ', 정상')) + '"' +
       ' onclick="focusBlockFromMap(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
       '<span class="bmap-num">' + esc(label) + '<small>B/L</small></span>' +
-      (blocked ? '<span class="bmap-badge">' + c.count + '차단</span>' : '') +
+      (blocked ? '<span class="bmap-badge' + (c.count >= 10 ? ' wide' : '') + '">' + c.count + '차단</span>' : '') +
       '</button>';
   });
   html += '</div>';
