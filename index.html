@@ -554,6 +554,58 @@
   .bvchip:hover { background: #fee2e2; border-color: #fca5a5; box-shadow: 0 1px 3px rgba(185,28,28,0.16); }
   .bvchip:active { background: var(--danger-line); transform: scale(0.95); box-shadow: none; }
   .bvchip:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
+  /* ---------- 블록 현황 최상단: 1B/L ~ 67B/L 블록 지도 ----------
+     블럭(타일) 형태로만 표시 — 정상 블록은 번호만, 차단 밸브가 있는 블록은
+     붉은 블럭 + 'N차단' 배지로 강조한다. */
+  .bmap-summary {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; margin-bottom: 9px;
+  }
+  .bmap-stat {
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 4px; text-align: center; min-width: 0;
+  }
+  .bmap-stat b { display: block; font-size: 15px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px; }
+  .bmap-stat span { display: block; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .bmap-stat.danger { background: var(--danger-soft); border-color: var(--danger-line); }
+  .bmap-stat.danger b { color: var(--danger); }
+  .bmap-stat.danger span { color: #b91c1c; }
+  .bmap-stat.zero b { color: var(--success); }
+  .bmap-grid {
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .bmap-cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; min-width: 0; height: 37px; padding: 2px 1px;
+    border: 1px solid var(--border); border-radius: 8px; background: #f8fafc;
+    color: var(--primary); font-family: inherit; cursor: pointer; overflow: hidden;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, background-color 0.12s ease;
+  }
+  .bmap-cell:active { transform: scale(0.95); }
+  .bmap-cell:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
+  .bmap-num { font-size: 10.5px; font-weight: 800; line-height: 1.05; letter-spacing: -0.3px; white-space: nowrap; }
+  .bmap-num small { font-size: 6.5px; font-weight: 700; letter-spacing: -0.1px; margin-left: 1px; opacity: 0.72; }
+  .bmap-cell.blocked {
+    background: var(--danger-soft); border-color: #f87171; color: #b91c1c;
+    box-shadow: inset 0 0 0 1px rgba(220,38,38,0.08);
+  }
+  .bmap-badge {
+    display: block; max-width: 100%; font-size: 8px; font-weight: 800; line-height: 1.1;
+    color: #fff; background: var(--danger); border-radius: 999px;
+    padding: 1px 4px; white-space: nowrap; letter-spacing: -0.2px;
+  }
+  .bmap-legend {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+    margin-top: 8px; font-size: 10.5px; color: var(--muted); line-height: 1.35;
+  }
+  .bmap-legend i {
+    display: inline-block; width: 9px; height: 9px; border-radius: 3px;
+    background: #f8fafc; border: 1px solid var(--border); vertical-align: -1px; margin-right: 3px;
+  }
+  .bmap-legend .lg-blk i { background: var(--danger-soft); border-color: #f87171; }
+  .bmap-legend .lg-hint { flex: 1 1 100%; }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .auth-who {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -698,11 +750,11 @@
     80%  { background-color: #fff3bf; box-shadow: 0 0 0 3px rgba(245,158,11,0.9), 0 1px 3px rgba(16,24,40,0.04); }
     100% { background-color: var(--surface); box-shadow: 0 0 0 0 rgba(245,158,11,0), 0 1px 3px rgba(16,24,40,0.04); }
   }
-  .sh-card.highlight-flash, .fx-card.highlight-flash {
+  .sh-card.highlight-flash, .fx-card.highlight-flash, .bk-row.highlight-flash {
     animation: highlight-flash 2.6s ease-in-out 1 both;
   }
   @media (prefers-reduced-motion: reduce) {
-    .sh-card.highlight-flash, .fx-card.highlight-flash {
+    .sh-card.highlight-flash, .fx-card.highlight-flash, .bk-row.highlight-flash {
       animation: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.8);
     }
   }
@@ -915,6 +967,11 @@
     #fab { display: none !important; }
     #toast { bottom: 30px; }
     .desk-col-body { max-height: calc(100vh - 170px); }
+    /* 블록 지도: 데스크탑 가운데 칼럼 폭에 맞춰 자동 열 수(auto-fill) · 타일 컴팩트 */
+    .bmap-grid { grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 3px; }
+    .bmap-cell { height: 34px; border-radius: 7px; }
+    .bmap-num { font-size: 10px; }
+    .bmap-badge { font-size: 7.5px; padding: 0.5px 3px; }
     /* 펼친 카드 밸브 타일: 데스크탑은 4열 고정.
        좁은 칼럼(1024px)에서도 체크·밸브 번호·안전원·날짜·시간이
        말줄임 없이 한 칸에 들어가도록 여백·간격·글자 크기를 다듬는다 */
@@ -3766,10 +3823,128 @@ function renderSettings() {
 /* 하단 '블록 현황' 탭 — 지금 잠긴 밸브가 있는 블록 요약 + 블록·밸브 목록 관리(추가·삭제) */
 function renderBlocks() {
   var html = '';
+  html += renderBlocksMapCard();
   html += '<div class="muted-sm" style="padding:2px 2px 8px">지금 밸브가 잠겨 있는 블록만 모아 보여 줍니다. 블록을 누르면 차단된 밸브 목록이 펼쳐집니다.</div>';
   html += renderBlockedSummaryCard();
   html += renderBlockMasterCard();
   return html;
+}
+
+/* ---------------- 8-1a. 블록 현황 최상단: 블록 지도 (읽기 전용) ----------------
+   · 1B/L ~ 67B/L 블록을 블럭(타일) 형태로만 깔끔하게 표시한다.
+   · 정상 블록은 블록 번호만, 미개방 밸브(차단)가 있는 블록은 강조 색 + 'N차단' 배지.
+   · 블록을 누르면 아래 목록(차단 중이면 '블록별 차단 현황', 아니면 '블록 · 밸브 목록 관리')의
+     해당 블록으로 스크롤하고 깜박여 보여 준다. 운영 DB 쓰기 없음. */
+function blockMapCells() {
+  var groups = blockedBlockGroups();
+  var byId = {}, byNum = {}, used = {};
+  groups.forEach(function (g) {
+    if (g.blockId) byId[String(g.blockId)] = g;
+    if (g.num !== null && g.num !== undefined && !byNum[g.num]) byNum[g.num] = g;
+  });
+  var cells = [];
+  sortedBlocks().forEach(function (b) {
+    var num = blockNumOf(b.name);
+    var g = byId[String(b.id)] || (num !== null ? byNum[num] : null) || null;
+    if (g) used[g.key] = 1;
+    cells.push({ blockId: String(b.id), name: String(b.name), num: num, count: g ? g.valves.length : 0 });
+  });
+  /* 마스터 목록에 없는 블록에 속한 미개방 밸브도 지도에서 빠지지 않도록 뒤에 붙인다 */
+  groups.forEach(function (g) {
+    if (used[g.key]) return;
+    if (g.num === null || g.num === undefined) return;
+    cells.push({ blockId: '', name: String(g.name), num: g.num, count: g.valves.length });
+  });
+  return cells;
+}
+function renderBlocksMapCard() {
+  var cells = blockMapCells();
+  var blockedCells = cells.filter(function (c) { return c.count > 0; });
+  var totalValves = cells.reduce(function (s, c) { return s + c.count; }, 0);
+  var firstNum = cells.length ? cells[0].num : null;
+  var lastNum = cells.length ? cells[cells.length - 1].num : null;
+  var range = (firstNum !== null && lastNum !== null) ? (firstNum + 'B/L ~ ' + lastNum + 'B/L') : '블록';
+  var html = '<div class="card bmap-card" id="blockMapCard"><div class="card-title">' +
+    '<span>🗺️ 블록 지도</span><span class="hint">' + esc(range) + '</span></div>';
+  html += '<div class="bmap-summary" id="blockMapSummary">' +
+    '<div class="bmap-stat"><b>' + cells.length + '</b><span>전체 블록</span></div>' +
+    '<div class="bmap-stat' + (blockedCells.length ? ' danger' : ' zero') + '"><b>' + blockedCells.length + '</b><span>차단 발생 블록</span></div>' +
+    '<div class="bmap-stat' + (totalValves ? ' danger' : ' zero') + '"><b>' + totalValves + '</b><span>총 차단 밸브</span></div>' +
+    '</div>';
+  html += '<div class="bmap-grid" id="blockMapGrid" role="group" aria-label="1B/L ~ 67B/L 블록 지도">';
+  cells.forEach(function (c) {
+    var label = (c.num !== null && c.num !== undefined) ? String(c.num) : String(c.name);
+    var blocked = c.count > 0;
+    html += '<button type="button" class="bmap-cell' + (blocked ? ' blocked' : '') + '"' +
+      ' id="bmapCell_' + esc(c.blockId || ('n' + label)) + '"' +
+      ' data-name="' + esc(c.name) + '" data-num="' + esc(c.num === null ? '' : c.num) + '"' +
+      ' data-block-id="' + esc(c.blockId) + '" data-blocked="' + c.count + '"' +
+      ' aria-label="' + esc(c.name + (blocked ? ', ' + c.count + '개 차단' : ', 정상')) + '"' +
+      ' onclick="focusBlockFromMap(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
+      '<span class="bmap-num">' + esc(label) + '<small>B/L</small></span>' +
+      (blocked ? '<span class="bmap-badge">' + c.count + '차단</span>' : '') +
+      '</button>';
+  });
+  html += '</div>';
+  html += '<div class="bmap-legend">' +
+    '<span><i></i>정상</span>' +
+    '<span class="lg-blk"><i></i>차단 밸브 있음(개수 표시)</span>' +
+    '<span class="lg-hint">블록을 누르면 아래 목록에서 해당 블록을 바로 보여 줍니다.</span>' +
+    '</div></div>';
+  return html;
+}
+/* 블록 지도 셀 클릭 → 아래 해당 블록 행으로 이동 + 깜박임 하이라이트 */
+function findMapBlockRow(containerId, name) {
+  var root = null;
+  try { root = document.getElementById(containerId); } catch (e) { root = null; }
+  if (!root || typeof root.querySelectorAll !== 'function') return null;
+  var rows = root.querySelectorAll('.bk-row');
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i].getAttribute('data-name') || '') === String(name)) return rows[i];
+  }
+  return null;
+}
+function flashScrollBlockRow(el) {
+  if (!el || !el.classList) return;
+  try { el.classList.remove('highlight-flash'); el.classList.add('highlight-flash'); } catch (e) {}
+  try {
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } catch (e) {}
+  try {
+    setTimeout(function () {
+      try { el.classList.remove('highlight-flash'); } catch (e) {}
+    }, HIGHLIGHT_MS);
+  } catch (e) {}
+}
+function focusBlockFromMap(blockId, num) {
+  var b = blockId ? blockById(blockId) : blockByNum(num);
+  var name = b ? String(b.name) : (num !== null && num !== undefined ? (num + '블록') : '');
+  var groups = blockedBlockGroups();
+  var g = null;
+  for (var i = 0; i < groups.length; i++) {
+    if ((blockId && String(groups[i].blockId) === String(blockId)) ||
+        (num !== null && num !== undefined && groups[i].num === num) ||
+        (name && String(groups[i].name) === name)) { g = groups[i]; break; }
+  }
+  if (g) {
+    state.blockedOpen = state.blockedOpen || {};
+    state.blockedOpen[g.name] = 1;
+    render();
+    flashScrollBlockRow(findMapBlockRow('blockedSummary', g.name));
+    return true;
+  }
+  if (!b) {
+    toast('해당 블록을 찾을 수 없습니다.');
+    return false;
+  }
+  state.masterOpen = true;
+  state.blockOpen = state.blockOpen || {};
+  state.blockOpen[b.id] = 1;
+  render();
+  flashScrollBlockRow(findMapBlockRow('blockMasterList', b.name));
+  return true;
 }
 
 /* 🗂️ 블록 · 밸브 목록 관리 — 기본 접힘. 블록 추가·밸브 추가/삭제 기능은 그대로 유지 */
@@ -6377,6 +6552,9 @@ window.__app = {
   buildBlockedValveIndex: buildBlockedValveIndex, blockedValveHit: blockedValveHit, blockedToast: blockedToast,
   toggleBlockedBody: toggleBlockedBody, toggleMasterManage: toggleMasterManage,
   renderBlocks: renderBlocks, renderBlockMasterCard: renderBlockMasterCard,
+  /* 블록 지도 */
+  blockMapCells: blockMapCells, renderBlocksMapCard: renderBlocksMapCard,
+  findMapBlockRow: findMapBlockRow, flashScrollBlockRow: flashScrollBlockRow, focusBlockFromMap: focusBlockFromMap,
   /* 소화전 고장 */
   renderFaults: renderFaults, renderFaultCard: renderFaultCard, setFaultFilter: setFaultFilter, setFaultBlock: setFaultBlock,
   toggleFaultOverdue: toggleFaultOverdue, FAULT_LONG_DAYS: FAULT_LONG_DAYS, FAULT_LONG_MS: FAULT_LONG_MS,
