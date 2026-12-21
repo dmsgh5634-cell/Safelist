@@ -627,7 +627,7 @@
   .bmap-cell.poly.blocked { background: var(--danger-soft); border: none; box-shadow: none; }
   .bmap-cell.poly.blocked .bmap-poly polygon { stroke: #f87171; }
   .bmap-cell.poly.blocked:focus-visible .bmap-poly polygon { stroke: #b91c1c; }
-  /* 23·24 / 43·44: 외곽선 하나로 이어진 한 덩어리 — 안쪽 경계는 은은한 점선만 둔다 */
+  /* 23·24 / 33·34: 외곽선 하나로 이어진 한 덩어리 — 안쪽 경계는 은은한 점선만 둔다 */
   .bmap-union {
     position: absolute; box-sizing: border-box; pointer-events: none;
     background: transparent; border: 1px solid #cbd5e1; border-radius: 6px;
@@ -3925,7 +3925,7 @@ function renderBlocks() {
      각 블록을 실제 위치·크기 비율 그대로 배치한다.
      · 4B/L 은 4A+4B 영역을 아우르는 단일 타일, 19B/L 는 19A·19B 두 타일.
      · 비정형 블록은 clip-path 다각형 + 안쪽 SVG <polygon> 테두리(stroke, non-scaling-stroke).
-     · 23·24 / 43·44 는 외곽선 하나로 이어진 한 덩어리(BMAP_UNION_GROUPS)로 그리되
+     · 23·24 / 33·34 는 외곽선 하나로 이어진 한 덩어리(BMAP_UNION_GROUPS)로 그리되
        라벨·차단 강조·배지·클릭은 각 타일이 따로 받는다.
      · 상단 − / 맞춤 / ＋ 로 지도를 100%~300% 확대·축소(확대 시 카드 안에서만 스크롤).
    · 정상 블록은 블록 번호만, 미개방 밸브(차단)가 있는 블록은 강조 색 + 'N차단' 배지.
@@ -3936,6 +3936,8 @@ var BMAP_LAYOUT = {
   /* 실제 안내도 사진(1600×1085)의 블록 영역 (20,90)~(1560,1010)을 옮긴 캔버스 % 좌표 (가로 1540 : 세로 920)
      x·y = 좌상단, w·h = 크기(%), poly = 타일 안쪽 다각형(%), ax·ay = 라벨 중심(%)
      4B/L 은 4A+4B 영역을 아우르는 단일 타일로 통합(라벨 4B/L), 19 는 19A·19B 두 타일.
+     23·24·33·34 는 두 타일이 틈 없이 맞닿아 하나의 외곽선으로 묶인다(BMAP_UNION_GROUPS).
+     43·44 는 각각 독립된 사각형 테두리를 가진 별개 타일로 사이에 여백을 둔다.
      서로 겹치지 않게 각 타일 사이에 여백을 둔다(11↔18, 36↔45 등). */
   1: {x:1.1,y:1.09,w:15.84,h:10.54},
   2: {x:17.6,y:2.5,w:4.81,h:9.57},
@@ -3969,14 +3971,14 @@ var BMAP_LAYOUT = {
   30: {x:2.66,y:46.3,w:6.17,h:19.89},
   31: {x:9.42,y:46.3,w:7.79,h:9.13},
   32: {x:17.6,y:46.63,w:9.55,h:8.59},
-  33: {x:27.66,y:47.93,w:8.77,h:7.5},
-  34: {x:36.62,y:47.93,w:9.61,h:7.5},
+  33: {x:27.66,y:47.93,w:8.86,h:7.5},
+  34: {x:36.52,y:47.93,w:9.71,h:7.5},
   35: {x:46.43,y:47.61,w:5,h:6.96},
   36: {x:51.62,y:50.4,w:9.09,h:6.8,poly:"0% 17.14%,60.71% 4.29%,100% 0%,100% 64.29%,71.43% 100%,32.14% 88.57%,0% 57.14%",ax:48,ay:60},
   41: {x:9.35,y:56.09,w:7.73,h:9.78},
   42: {x:17.6,y:56.09,w:9.55,h:9.89},
-  43: {x:27.53,y:55.87,w:9.48,h:9.89},
-  44: {x:37.01,y:55.87,w:9.16,h:9.89},
+  43: {x:27.53,y:55.87,w:9.3,h:9.89},
+  44: {x:37.3,y:55.87,w:8.87,h:9.89},
   45: {x:46.75,y:58.0,w:12.99,h:13.74},
   51: {x:3.31,y:67.07,w:13.7,h:10.54},
   52: {x:17.53,y:66.85,w:9.87,h:10.33},
@@ -3992,7 +3994,7 @@ var BMAP_LAYOUT = {
 /* 한 덩어리(외곽선 하나)로 묶어 그리되 라벨·차단 강조·클릭은 각각 따로 동작하는 블록 쌍 */
 var BMAP_UNION_GROUPS = [
   { key: '23_24', nums: [23, 24], x: 27.79, y: 37.39, w: 16.30, h: 9.67 },
-  { key: '43_44', nums: [43, 44], x: 27.53, y: 55.87, w: 18.64, h: 9.89 }
+  { key: '33_34', nums: [33, 34], x: 27.66, y: 47.93, w: 18.57, h: 7.5 }
 ];
 var BMAP_ZOOM_STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 var BMAP_ZOOM_MIN = 1, BMAP_ZOOM_MAX = 3;
@@ -4041,7 +4043,7 @@ function bmapPolyPoints(poly) {
     return p.join(',');
   }).join(' ');
 }
-/* 23·24 / 43·44 처럼 외곽선 하나로 묶는 블록인지 */
+/* 23·24 / 33·34 처럼 외곽선 하나로 묶는 블록인지 */
 function bmapUnionOf(num) {
   if (num === null || num === undefined) return null;
   var n = String(num);
@@ -4238,7 +4240,7 @@ function renderBlocksMapCard() {
       html += bmapTileHtml(c, { label: String(c.num), x: lay.x, y: lay.y, w: lay.w, h: lay.h, poly: lay.poly, ax: lay.ax, ay: lay.ay }, true);
     }
   });
-  /* 23·24 / 43·44: 기존 타일 위에 외곽선 하나만 덮어 이어진 한 덩어리로 보이게(클릭은 타일이 받음) */
+  /* 23·24 / 33·34: 기존 타일 위에 외곽선 하나만 덮어 이어진 한 덩어리로 보이게(클릭은 타일이 받음) */
   var present = {};
   cells.forEach(function (c) { if (c.num !== null && c.num !== undefined) present[String(c.num)] = 1; });
   BMAP_UNION_GROUPS.forEach(function (g) {
