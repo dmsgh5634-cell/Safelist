@@ -575,10 +575,31 @@
   .bmap-stat.danger b { color: var(--danger); }
   .bmap-stat.danger span { color: #b91c1c; }
   .bmap-stat.zero b { color: var(--success); }
+  .bmap-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+  .bmap-zoombox {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex-shrink: 0;
+    background: #f1f5f9; border: 1px solid var(--border); border-radius: 9px;
+  }
+  .bmap-zoom-btn {
+    width: 28px; height: 26px; padding: 0; border: none; border-radius: 7px;
+    background: #fff; color: var(--primary); font-family: inherit; font-size: 15px; font-weight: 800;
+    line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,0.08); touch-action: manipulation;
+  }
+  .bmap-zoom-btn:active { transform: scale(0.94); }
+  .bmap-zoom-btn:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+  .bmap-zoom-reset {
+    min-width: 46px; height: 26px; padding: 0 6px; border: none; border-radius: 7px;
+    background: transparent; color: #334155; font-family: inherit; font-size: 11.5px; font-weight: 800;
+    line-height: 1; cursor: pointer; touch-action: manipulation;
+  }
+  .bmap-zoom-reset:hover { background: #e2e8f0; }
+  .bmap-zoom-reset:active { transform: scale(0.95); }
+  .bmap-zoom-hint { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.3; }
   .bmap-scroll {
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
     margin: 0 -2px; padding: 0 2px 5px; overscroll-behavior-x: contain;
   }
+  .bmap-scroll.zoomed { overflow: auto; max-height: 68vh; overscroll-behavior: contain; padding-bottom: 6px; }
   .bmap-canvas {
     position: relative; width: 100%; min-width: 600px; aspect-ratio: 1540 / 920;
     background: #eef2f7; border: 1px solid var(--border); border-radius: 10px;
@@ -593,25 +614,47 @@
   }
   .bmap-cell:active { transform: scale(0.95); }
   .bmap-cell:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; z-index: 4; }
-  .bmap-cell.poly { border: none; filter: drop-shadow(0 0 0.9px #64748b) drop-shadow(0 0 0.3px #64748b); }
-  .bmap-cell.poly.blocked { filter: drop-shadow(0 0 0.9px #ef4444) drop-shadow(0 0 0.3px #ef4444); }
+  .bmap-cell:not(.blocked):not(.poly):not(.member):hover { border-color: #94a3b8; }
+  /* 비정형(다각형) 블록: clip-path 로 도형을 자르고, 안쪽 SVG polygon 이 테두리를 그린다.
+     stroke-width 2 + clip-path → 도형 안쪽에 1px 선명한 테두리(일반 타일과 같은 두께·색).
+     vector-effect: non-scaling-stroke 로 확대·축소·반응형에서도 항상 1px 두께를 유지한다. */
+  .bmap-cell.poly { border: none; border-radius: 0; background: #fff; overflow: hidden; }
+  .bmap-cell.poly .bmap-poly { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .bmap-cell.poly .bmap-poly polygon { fill: none; stroke: #cbd5e1; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .bmap-cell.poly:not(.blocked):hover .bmap-poly polygon { stroke: #94a3b8; }
+  .bmap-cell.poly:focus-visible { outline: none; }
+  .bmap-cell.poly:focus-visible .bmap-poly polygon { stroke: #b91c1c; stroke-width: 4; }
+  .bmap-cell.poly.blocked { background: var(--danger-soft); border: none; box-shadow: none; }
+  .bmap-cell.poly.blocked .bmap-poly polygon { stroke: #f87171; }
+  .bmap-cell.poly.blocked:focus-visible .bmap-poly polygon { stroke: #b91c1c; }
+  /* 23·24 / 43·44: 외곽선 하나로 이어진 한 덩어리 — 안쪽 경계는 은은한 점선만 둔다 */
+  .bmap-union {
+    position: absolute; box-sizing: border-box; pointer-events: none;
+    background: transparent; border: 1px solid #cbd5e1; border-radius: 6px;
+  }
+  .bmap-union-div { position: absolute; top: 5px; bottom: 5px; width: 0; border-left: 1px dashed rgba(148,163,184,0.42); }
+  .bmap-cell.member { border: none; border-radius: 0; background: #fff; box-shadow: none; }
+  .bmap-cell.member.m-left { border-radius: 6px 0 0 6px; }
+  .bmap-cell.member.m-right { border-radius: 0 6px 6px 0; }
+  .bmap-cell.member.blocked { background: var(--danger-soft); box-shadow: none; }
+  .bmap-cell.member:active { transform: none; }
+  .bmap-cell.member:focus-visible { outline-offset: -2px; }
   .bmap-in {
     position: absolute; transform: translate(-50%, -50%);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; max-width: 100%; pointer-events: none;
   }
   .bmap-num {
-    font-size: var(--nfs, 10.5px); font-weight: 800; line-height: 1.02;
+    font-size: calc(var(--nfs, 10.5px) * var(--bz, 1)); font-weight: 800; line-height: 1.02;
     letter-spacing: -0.3px; white-space: nowrap;
   }
-  .bmap-num small { font-size: calc(var(--nfs, 10.5px) * 0.6); font-weight: 700; letter-spacing: -0.1px; margin-left: 0.5px; opacity: 0.72; }
+  .bmap-num small { font-size: calc(var(--nfs, 10.5px) * 0.6 * var(--bz, 1)); font-weight: 700; letter-spacing: -0.1px; margin-left: 0.5px; opacity: 0.72; }
   .bmap-cell.blocked {
     background: var(--danger-soft); border-color: #f87171; color: #b91c1c;
     box-shadow: inset 0 0 0 1px rgba(220,38,38,0.08);
   }
-  .bmap-cell.poly.blocked { border: none; box-shadow: none; }
   .bmap-badge {
-    display: block; max-width: 100%; font-size: var(--bfs, 7.5px); font-weight: 800; line-height: 1.12;
+    display: block; max-width: 100%; font-size: calc(var(--bfs, 7.5px) * var(--bz, 1)); font-weight: 800; line-height: 1.12;
     color: #fff; background: var(--danger); border-radius: 999px;
     padding: 0.5px 3px; white-space: nowrap; letter-spacing: -0.2px;
   }
@@ -1024,6 +1067,16 @@
     body.gate-active #fab,
     body.gate-active nav.bottom-nav,
     body.gate-active #settingsDrawer { display: none !important; }
+  }
+  /* PC(1280px 이상): 3분할 가운데 '블록 현황' 칼럼을 넓혀 지도 캔버스(최소 600px)가
+     카드 안 가로 스크롤 없이 한눈에 들어오게 한다. 좌·우 칼럼은 276px 로 균형 유지. */
+  @media (min-width: 1280px) {
+    .header-inner { padding: 0 14px; }
+    main, main#appMain { padding-left: 14px; padding-right: 14px; }
+    .desk-grid { grid-template-columns: minmax(0, 276px) minmax(0, 1fr) minmax(0, 276px); gap: 12px; }
+    .desk-col { padding: 10px 10px 8px; }
+    .desk-col-body { padding: 1px 2px 6px 1px; }
+    .bmap-card { padding: 9px; }
   }
 </style>
 </head>
@@ -1451,6 +1504,7 @@ var state = {
   blockedOpen: {},     /* 차단 현황 블록 카드 펼침(블록명 기준 — 자동 갱신에도 유지) */
   blockOpen: {},       /* 블록·밸브 목록 관리에서 펼친 블록(블록 id 기준) */
   masterOpen: false,   /* 블록·밸브 목록 관리 카드 펼침 */
+  bmapZoom: 1,         /* 블록 지도 확대 배율 (1 = 맞춤) */
   liveError: '',
   viewOnly: false,
   workerEdit: false,   /* 설정 탭 안전원 관리 편집 모드(↑↓ 순서 · 수정 · 삭제 버튼 표시) */
@@ -3868,56 +3922,62 @@ function renderBlocks() {
 
 /* ---------------- 8-1a. 블록 현황 최상단: 블록 지도 (읽기 전용) ----------------
    · Refinery Area 안내도 사진(1600×1085)의 블록 영역 (20,90)~(1560,1010)을 캔버스로 옮겨
-     각 블록을 실제 위치·크기 비율 그대로 배치한다(비정형 블록은 다각형 clip-path,
-     4B/L 는 4A·4B 두 타일, 19B/L 는 19A·19B 두 타일로 나눠 그린다).
+     각 블록을 실제 위치·크기 비율 그대로 배치한다.
+     · 4B/L 은 4A+4B 영역을 아우르는 단일 타일, 19B/L 는 19A·19B 두 타일.
+     · 비정형 블록은 clip-path 다각형 + 안쪽 SVG <polygon> 테두리(stroke, non-scaling-stroke).
+     · 23·24 / 43·44 는 외곽선 하나로 이어진 한 덩어리(BMAP_UNION_GROUPS)로 그리되
+       라벨·차단 강조·배지·클릭은 각 타일이 따로 받는다.
+     · 상단 − / 맞춤 / ＋ 로 지도를 100%~300% 확대·축소(확대 시 카드 안에서만 스크롤).
    · 정상 블록은 블록 번호만, 미개방 밸브(차단)가 있는 블록은 강조 색 + 'N차단' 배지.
    · 지도에 없는 번호(28·37~40·46~50·56~62)는 캔버스 아래 '기타 블록' 타일로 모은다.
    · 블록을 누르면 아래 목록(차단 중이면 '블록별 차단 현황', 아니면 '블록 · 밸브 목록 관리')의
      해당 블록으로 스크롤하고 깜박여 보여 준다. 운영 DB 쓰기 없음. */
 var BMAP_LAYOUT = {
   /* 실제 안내도 사진(1600×1085)의 블록 영역 (20,90)~(1560,1010)을 옮긴 캔버스 % 좌표 (가로 1540 : 세로 920)
-     x·y = 좌상단, w·h = 크기(%), poly = 타일 안쪽 다각형(%), ax·ay = 라벨 중심(%), primary = 배지 표시 타일 */
+     x·y = 좌상단, w·h = 크기(%), poly = 타일 안쪽 다각형(%), ax·ay = 라벨 중심(%)
+     4B/L 은 4A+4B 영역을 아우르는 단일 타일로 통합(라벨 4B/L), 19 는 19A·19B 두 타일.
+     서로 겹치지 않게 각 타일 사이에 여백을 둔다(11↔18, 36↔45 등). */
   1: {x:1.1,y:1.09,w:15.84,h:10.54},
   2: {x:17.6,y:2.5,w:4.81,h:9.57},
   3: {x:22.86,y:1.41,w:10.78,h:10.54},
-  4: {parts: [{label:"4A",x:35.19,y:3.48,w:14.81,h:3.04}, {label:"4B",primary:1,x:35.91,y:2.5,w:24.68,h:10.76,poly:"0% 37.37%,57.11% 37.37%,57.11% 0%,86.05% 0%,86.05% 37.37%,100% 37.37%,100% 100%,0% 100%",ax:67,ay:50}]},
+  4: {x:35.19,y:2.5,w:21.95,h:10.76,poly:"0% 9.11%,67.47% 9.11%,67.47% 0%,100% 0%,100% 100%,0% 100%",ax:56,ay:55},
   5: {x:0.45,y:13.8,w:7.79,h:10.87},
   6: {x:9.29,y:13.26,w:7.92,h:11.52},
   7: {x:17.66,y:13.59,w:9.48,h:11.41},
   8: {x:27.53,y:13.7,w:9.09,h:11.09},
   9: {x:37.14,y:13.8,w:7.08,h:11.3},
   10: {x:44.74,y:13.91,w:5.58,h:11.3},
-  11: {x:50.71,y:13.7,w:13.31,h:11.85},
+  11: {x:50.71,y:13.7,w:9.3,h:11.85},
   12: {x:17.6,y:25.54,w:9.55,h:10.87},
   13: {x:27.6,y:25.76,w:8.96,h:10.76},
   14: {x:37.14,y:26.2,w:7.01,h:10.33},
   15: {x:44.61,y:26.3,w:5.65,h:10.33},
   16: {x:50.65,y:26.2,w:7.92,h:10.43},
   17: {x:58.96,y:26.2,w:4.94,h:10.33},
-  18: {x:60.52,y:2.61,w:9.48,h:22.07,poly:"46.58% 7.88%,87.67% 0%,100% 8.87%,93.15% 29.56%,72.6% 32.51%,65.75% 57.14%,78.08% 74.38%,76.71% 91.63%,60.27% 100%,38.36% 100%,34.25% 85.71%,16.44% 71.92%,2.05% 52.22%,0% 27.59%,22.6% 18.72%,45.21% 17.73%",ax:53,ay:82},
-  19: {parts: [{label:"19A",primary:1,x:68.51,y:10.11,w:9.22,h:22.72,poly:"0% 3.35%,52.82% 0%,93.66% 28.71%,100% 80.86%,90.14% 90.43%,61.97% 100%,17.61% 91.39%,12.68% 64.59%,5.63% 33.01%",ax:44,ay:30}, {label:"19B",x:80.19,y:27.83,w:10.19,h:13.48,poly:"0% 8.87%,38.22% 0.81%,76.43% 0%,92.36% 51.61%,100% 83.87%,85.99% 100%,60.51% 93.55%,38.22% 74.19%,0% 75.81%",ax:52,ay:46}]},
+  18: {x:60.9,y:2.61,w:7.4,h:22.07,poly:"46.58% 7.88%,87.67% 0%,100% 8.87%,93.15% 29.56%,72.6% 32.51%,65.75% 57.14%,78.08% 74.38%,76.71% 91.63%,60.27% 100%,38.36% 100%,34.25% 85.71%,16.44% 71.92%,2.05% 52.22%,0% 27.59%,22.6% 18.72%,45.21% 17.73%",ax:45,ay:33},
+  19: {parts: [{label:"19A",primary:1,x:68.51,y:10.11,w:9.22,h:22.72,poly:"0% 3.35%,52.82% 0%,93.66% 28.71%,100% 80.86%,90.14% 90.43%,61.97% 100%,17.61% 91.39%,12.68% 64.59%,5.63% 33.01%",ax:44,ay:30}, {label:"19B",x:80.19,y:27.83,w:8.8,h:13.48,poly:"0% 8.87%,38.22% 0.81%,76.43% 0%,92.36% 51.61%,100% 83.87%,85.99% 100%,60.51% 93.55%,38.22% 74.19%,0% 75.81%",ax:42,ay:46}]},
   20: {x:1.69,y:25.65,w:6.62,h:19.67},
   21: {x:9.48,y:25.65,w:7.79,h:19.89},
   22: {x:17.6,y:36.96,w:9.68,h:8.8},
-  23: {x:27.79,y:37.39,w:8.25,h:9.57},
+  23: {x:27.79,y:37.39,w:8.25,h:9.67},
   24: {x:36.04,y:37.39,w:8.05,h:9.67},
   25: {x:44.55,y:37.5,w:5.91,h:9.89},
-  26: {x:52.21,y:37.61,w:6.56,h:12.83},
-  27: {x:58.77,y:37.61,w:7.27,h:12.83},
+  26: {x:52.21,y:37.61,w:6.56,h:12.1},
+  27: {x:58.77,y:37.61,w:7.27,h:12.1},
   28: {x:66.88,y:39.13,w:10.39,h:8.7},
-  29: {x:88.05,y:35.33,w:10.97,h:18.48,poly:"5.33% 0%,26.04% 5.88%,23.67% 25.29%,52.66% 33.53%,79.29% 31.18%,97.04% 38.24%,100% 67.65%,94.08% 91.18%,67.46% 100%,40.83% 95.88%,26.04% 76.47%,3.55% 60.59%,0% 41.76%,15.38% 25.29%,4.73% 14.71%",ax:69,ay:64},
+  29: {x:89.5,y:35.33,w:10.3,h:18.48,poly:"5.33% 0%,26.04% 5.88%,23.67% 25.29%,52.66% 33.53%,79.29% 31.18%,97.04% 38.24%,100% 67.65%,94.08% 91.18%,67.46% 100%,40.83% 95.88%,26.04% 76.47%,3.55% 60.59%,0% 41.76%,15.38% 25.29%,4.73% 14.71%",ax:64,ay:64},
   30: {x:2.66,y:46.3,w:6.17,h:19.89},
   31: {x:9.42,y:46.3,w:7.79,h:9.13},
   32: {x:17.6,y:46.63,w:9.55,h:8.59},
   33: {x:27.66,y:47.93,w:8.77,h:7.5},
   34: {x:36.62,y:47.93,w:9.61,h:7.5},
   35: {x:46.43,y:47.61,w:5,h:6.96},
-  36: {x:51.62,y:50,w:9.09,h:7.61,poly:"0% 17.14%,60.71% 4.29%,100% 0%,100% 64.29%,71.43% 100%,32.14% 88.57%,0% 57.14%",ax:43,ay:59},
+  36: {x:51.62,y:50.4,w:9.09,h:6.8,poly:"0% 17.14%,60.71% 4.29%,100% 0%,100% 64.29%,71.43% 100%,32.14% 88.57%,0% 57.14%",ax:48,ay:60},
   41: {x:9.35,y:56.09,w:7.73,h:9.78},
   42: {x:17.6,y:56.09,w:9.55,h:9.89},
-  43: {x:27.53,y:56.09,w:9.09,h:9.89},
+  43: {x:27.53,y:55.87,w:9.48,h:9.89},
   44: {x:37.01,y:55.87,w:9.16,h:9.89},
-  45: {x:46.75,y:55.22,w:12.99,h:16.52},
+  45: {x:46.75,y:58.0,w:12.99,h:13.74},
   51: {x:3.31,y:67.07,w:13.7,h:10.54},
   52: {x:17.53,y:66.85,w:9.87,h:10.33},
   53: {x:27.6,y:66.96,w:9.09,h:10.22},
@@ -3927,8 +3987,17 @@ var BMAP_LAYOUT = {
   64: {x:35.39,y:78.48,w:10.19,h:13.37},
   65: {x:46.88,y:80.65,w:9.35,h:15.87},
   66: {x:56.75,y:80.87,w:8.25,h:18.04},
-  67: {x:65.32,y:76.74,w:9.74,h:21.85,poly:"0% 0%,37.33% 0.5%,37.33% 57.21%,100% 57.21%,100% 100%,0% 100%",ax:35,ay:63},
+  67: {x:65.32,y:76.74,w:9.74,h:21.85,poly:"0% 0%,37.33% 0.5%,37.33% 57.21%,100% 57.21%,100% 100%,0% 100%",ax:40,ay:75},
 };
+/* 한 덩어리(외곽선 하나)로 묶어 그리되 라벨·차단 강조·클릭은 각각 따로 동작하는 블록 쌍 */
+var BMAP_UNION_GROUPS = [
+  { key: '23_24', nums: [23, 24], x: 27.79, y: 37.39, w: 16.30, h: 9.67 },
+  { key: '43_44', nums: [43, 44], x: 27.53, y: 55.87, w: 18.64, h: 9.89 }
+];
+var BMAP_ZOOM_STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+var BMAP_ZOOM_MIN = 1, BMAP_ZOOM_MAX = 3;
+var __bmapPinch = { dist: 0, at: 0 };
+var __bmapWheelAt = 0;
 function blockMapCells() {
   var groups = blockedBlockGroups();
   var byId = {}, byNum = {}, used = {};
@@ -3965,6 +4034,124 @@ function bmapTileFonts(w, h, hasBadge) {
   }
   return { nfs: Math.round(nfs * 10) / 10, bfs: Math.round(bfs * 10) / 10 };
 }
+/* '0% 37.37%,57.11% 37.37%,…' → SVG polygon points '0,37.37 57.11,37.37 …' */
+function bmapPolyPoints(poly) {
+  return String(poly || '').split(',').map(function (seg) {
+    var p = seg.trim().replace(/%/g, '').split(/\s+/);
+    return p.join(',');
+  }).join(' ');
+}
+/* 23·24 / 43·44 처럼 외곽선 하나로 묶는 블록인지 */
+function bmapUnionOf(num) {
+  if (num === null || num === undefined) return null;
+  var n = String(num);
+  for (var i = 0; i < BMAP_UNION_GROUPS.length; i++) {
+    var g = BMAP_UNION_GROUPS[i];
+    for (var k = 0; k < g.nums.length; k++) {
+      if (String(g.nums[k]) === n) return { group: g, idx: k, side: k === 0 ? 'm-left' : 'm-right' };
+    }
+  }
+  return null;
+}
+function bmapZoomLabel(z) { return z <= 1.001 ? '맞춤' : (Math.round(z * 100) + '%'); }
+function bmapZoomValue() {
+  var z = Number(state.bmapZoom);
+  if (!isFinite(z) || z < BMAP_ZOOM_MIN) z = BMAP_ZOOM_MIN;
+  if (z > BMAP_ZOOM_MAX) z = BMAP_ZOOM_MAX;
+  return z;
+}
+function bmapZoomSnap(z) {
+  z = Number(z);
+  if (!isFinite(z)) return 1;
+  var best = BMAP_ZOOM_STEPS[0], bd = Math.abs(z - best);
+  for (var i = 1; i < BMAP_ZOOM_STEPS.length; i++) {
+    var d = Math.abs(z - BMAP_ZOOM_STEPS[i]);
+    if (d < bd) { bd = d; best = BMAP_ZOOM_STEPS[i]; }
+  }
+  return best;
+}
+function bmapApplyZoomDom(z) {
+  z = bmapZoomValue();
+  var scroll = document.getElementById('blockMapScroll');
+  var canvas = document.getElementById('blockMapGrid');
+  if (canvas && canvas.style) {
+    canvas.style.width = (z * 100) + '%';
+    canvas.style.minWidth = Math.round(600 * z) + 'px';
+    if (typeof canvas.style.setProperty === 'function') canvas.style.setProperty('--bz', String(z));
+    else canvas.style['--bz'] = String(z);
+  }
+  if (scroll && scroll.classList) {
+    if (z > 1.001) scroll.classList.add('zoomed'); else scroll.classList.remove('zoomed');
+  }
+  var zo = document.getElementById('bmapZoomOut');
+  var zi = document.getElementById('bmapZoomIn');
+  var zr = document.getElementById('bmapZoomReset');
+  var zh = document.getElementById('bmapZoomHint');
+  if (zo) zo.disabled = z <= 1.001;
+  if (zi) zi.disabled = z >= BMAP_ZOOM_MAX - 0.001;
+  if (zr) zr.textContent = bmapZoomLabel(z);
+  if (zh) zh.textContent = z > 1.001 ? '지도 안을 좌우·위아래로 밀어 보세요' : '확대해서 자세히 볼 수 있어요';
+}
+function bmapZoomSet(z, keepCenter) {
+  var prev = bmapZoomValue();
+  z = bmapZoomSnap(z);
+  if (z === prev && document.getElementById('blockMapGrid')) return;
+  var scroll = document.getElementById('blockMapScroll');
+  var sx = 0.5, sy = 0.5;
+  if (scroll && scroll.scrollWidth > 0) sx = (scroll.scrollLeft + scroll.clientWidth / 2) / scroll.scrollWidth;
+  if (scroll && scroll.scrollHeight > 0) sy = (scroll.scrollTop + scroll.clientHeight / 2) / scroll.scrollHeight;
+  state.bmapZoom = z;
+  bmapApplyZoomDom(z);
+  if (scroll && keepCenter !== false) {
+    try {
+      if (scroll.scrollWidth > scroll.clientWidth) scroll.scrollLeft = Math.max(0, Math.round(sx * scroll.scrollWidth - scroll.clientWidth / 2));
+      if (scroll.scrollHeight > scroll.clientHeight) scroll.scrollTop = Math.max(0, Math.round(sy * scroll.scrollHeight - scroll.clientHeight / 2));
+    } catch (e) {}
+  }
+}
+function bmapZoomStep(dir) {
+  var z = bmapZoomSnap(bmapZoomValue());
+  var idx = 0;
+  for (var i = 0; i < BMAP_ZOOM_STEPS.length; i++) { if (Math.abs(BMAP_ZOOM_STEPS[i] - z) < 0.001) { idx = i; break; } }
+  idx = Math.max(0, Math.min(BMAP_ZOOM_STEPS.length - 1, idx + (dir > 0 ? 1 : -1)));
+  bmapZoomSet(BMAP_ZOOM_STEPS[idx]);
+}
+function bmapZoomReset() { bmapZoomSet(1); }
+function bmapWheelZoom(e) {
+  if (!e || !e.ctrlKey) return;
+  if (e.preventDefault) e.preventDefault();
+  var now = Date.now();
+  if (now - __bmapWheelAt < 120) return;
+  __bmapWheelAt = now;
+  var dy = Number(e.deltaY || 0);
+  if (dy) bmapZoomStep(dy < 0 ? 1 : -1);
+}
+function bmapTouchDist(e) {
+  if (!e || !e.touches || e.touches.length < 2) return 0;
+  var a = e.touches[0], b = e.touches[1];
+  var dx = Number(a.clientX || 0) - Number(b.clientX || 0);
+  var dy = Number(a.clientY || 0) - Number(b.clientY || 0);
+  var d = Math.sqrt(dx * dx + dy * dy);
+  return isFinite(d) ? d : 0;
+}
+function bmapPinchStart(e) {
+  if (!e || !e.touches || e.touches.length !== 2) return;
+  __bmapPinch.dist = bmapTouchDist(e);
+  __bmapPinch.at = Date.now();
+}
+function bmapPinchMove(e) {
+  if (!e || !e.touches || e.touches.length !== 2) return;
+  var d = bmapTouchDist(e);
+  if (!d || !__bmapPinch.dist) { __bmapPinch.dist = d; return; }
+  var ratio = d / __bmapPinch.dist;
+  if (ratio > 1.18 || ratio < 0.85) {
+    if (e.preventDefault) e.preventDefault();
+    bmapZoomStep(ratio > 1 ? 1 : -1);
+    __bmapPinch.dist = d;
+    __bmapPinch.at = Date.now();
+  }
+}
+function bmapPinchEnd() { __bmapPinch.dist = 0; }
 function bmapTileHtml(c, part, primary) {
   var label = String(part.label);
   var numStr = (c.num !== null && c.num !== undefined) ? String(c.num) : '';
@@ -3972,21 +4159,30 @@ function bmapTileHtml(c, part, primary) {
   var blocked = c.count > 0;
   var badge = blocked && primary;
   var fs = bmapTileFonts(part.w, part.h, badge);
+  var uni = bmapUnionOf(c.num);
   var style = 'left:' + part.x + '%;top:' + part.y + '%;width:' + part.w + '%;height:' + part.h + '%;' +
     '--nfs:' + fs.nfs + 'px;' + (badge ? '--bfs:' + fs.bfs + 'px;' : '');
   if (part.poly) style += 'clip-path:polygon(' + part.poly + ');';
   var ax = part.ax !== undefined ? part.ax : 50;
   var ay = part.ay !== undefined ? part.ay : 50;
-  return '<button type="button" class="bmap-cell bmap-tile' + (blocked ? ' blocked' : '') + (part.poly ? ' poly' : '') + '"' +
+  var cls = 'bmap-cell bmap-tile' + (blocked ? ' blocked' : '') + (part.poly ? ' poly' : '') +
+    (uni ? ' member ' + uni.side : '');
+  var svg = part.poly
+    ? '<svg class="bmap-poly" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+      '<polygon points="' + bmapPolyPoints(part.poly) + '"></polygon></svg>'
+    : '';
+  return '<button type="button" class="' + cls + '"' +
     ' id="bmapCell_' + esc(c.blockId || ('n' + (numStr || label))) + (isSplit ? '_' + esc(label) : '') + '"' +
     ' data-name="' + esc(c.name) + '" data-num="' + esc(numStr) + '"' +
     ' data-block-id="' + esc(c.blockId) + '" data-blocked="' + c.count + '"' +
     (isSplit ? ' data-part="' + esc(label) + '" data-primary="' + (primary ? '1' : '0') + '"' : '') +
+    (uni ? ' data-union="' + esc(uni.group.key) + '"' : '') +
     ' style="' + style + '"' +
     ' aria-label="' + esc((isSplit ? label + ' (' + c.name + ')' : c.name) + (blocked ? ', ' + c.count + '개 차단' : ', 정상')) + '"' +
     ' onclick="focusBlockFromMap(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
+    svg +
     '<span class="bmap-in" style="left:' + ax + '%;top:' + ay + '%">' +
-    '<span class="bmap-num">' + esc(label) + '<small>B/L</small></span>' +
+    '<span class="bmap-num">' + esc(label) + (isSplit ? '' : '<small>B/L</small>') + '</span>' +
     (badge ? '<span class="bmap-badge' + (c.count >= 10 ? ' wide' : '') + '">' + c.count + '차단</span>' : '') +
     '</span></button>';
 }
@@ -4010,6 +4206,8 @@ function renderBlocksMapCard() {
   var firstNum = cells.length ? cells[0].num : null;
   var lastNum = cells.length ? cells[cells.length - 1].num : null;
   var range = (firstNum !== null && lastNum !== null) ? (firstNum + 'B/L ~ ' + lastNum + 'B/L') : '블록';
+  var z = bmapZoomValue();
+  var zLabel = bmapZoomLabel(z);
   var html = '<div class="card bmap-card" id="blockMapCard"><div class="card-title">' +
     '<span>🗺️ 블록 지도</span><span class="hint">' + esc(range) + '</span></div>';
   html += '<div class="bmap-summary" id="blockMapSummary">' +
@@ -4017,7 +4215,19 @@ function renderBlocksMapCard() {
     '<div class="bmap-stat' + (blockedCells.length ? ' danger' : ' zero') + '"><b>' + blockedCells.length + '</b><span>차단 발생 블록</span></div>' +
     '<div class="bmap-stat' + (totalValves ? ' danger' : ' zero') + '"><b>' + totalValves + '</b><span>총 차단 밸브</span></div>' +
     '</div>';
-  html += '<div class="bmap-scroll" id="blockMapScroll"><div class="bmap-canvas" id="blockMapGrid" role="group" aria-label="1B/L ~ 67B/L 블록 지도">';
+  html += '<div class="bmap-toolbar">' +
+    '<div class="bmap-zoombox" role="group" aria-label="지도 확대·축소">' +
+      '<button type="button" id="bmapZoomOut" class="bmap-zoom-btn" onclick="bmapZoomStep(-1)" aria-label="지도 축소" title="축소"' + (z <= 1.001 ? ' disabled' : '') + '>−</button>' +
+      '<button type="button" id="bmapZoomReset" class="bmap-zoom-reset" onclick="bmapZoomReset()" title="지도 크기 맞춤(100%)" aria-label="지도 크기 맞춤">' + esc(zLabel) + '</button>' +
+      '<button type="button" id="bmapZoomIn" class="bmap-zoom-btn" onclick="bmapZoomStep(1)" aria-label="지도 확대" title="확대"' + (z >= BMAP_ZOOM_MAX - 0.001 ? ' disabled' : '') + '>＋</button>' +
+    '</div>' +
+    '<span class="bmap-zoom-hint" id="bmapZoomHint">' + (z > 1.001 ? '지도 안을 좌우·위아래로 밀어 보세요' : '확대해서 자세히 볼 수 있어요') + '</span>' +
+    '</div>';
+  var cStyle = z > 1.001 ? ('width:' + (z * 100) + '%;min-width:' + Math.round(600 * z) + 'px;--bz:' + z + ';') : '';
+  html += '<div class="bmap-scroll' + (z > 1.001 ? ' zoomed' : '') + '" id="blockMapScroll"' +
+    ' onwheel="bmapWheelZoom(event)" ontouchstart="bmapPinchStart(event)" ontouchmove="bmapPinchMove(event)" ontouchend="bmapPinchEnd(event)">' +
+    '<div class="bmap-canvas" id="blockMapGrid" role="group" aria-label="1B/L ~ 67B/L 블록 지도"' +
+    (cStyle ? ' style="' + cStyle + '"' : '') + '>';
   var extras = [];
   cells.forEach(function (c) {
     var lay = (c.num !== null && c.num !== undefined) ? BMAP_LAYOUT[c.num] : null;
@@ -4027,6 +4237,19 @@ function renderBlocksMapCard() {
     } else {
       html += bmapTileHtml(c, { label: String(c.num), x: lay.x, y: lay.y, w: lay.w, h: lay.h, poly: lay.poly, ax: lay.ax, ay: lay.ay }, true);
     }
+  });
+  /* 23·24 / 43·44: 기존 타일 위에 외곽선 하나만 덮어 이어진 한 덩어리로 보이게(클릭은 타일이 받음) */
+  var present = {};
+  cells.forEach(function (c) { if (c.num !== null && c.num !== undefined) present[String(c.num)] = 1; });
+  BMAP_UNION_GROUPS.forEach(function (g) {
+    var okAll = true;
+    for (var i = 0; i < g.nums.length; i++) { if (!present[String(g.nums[i])]) okAll = false; }
+    if (!okAll) return;
+    var firstLay = BMAP_LAYOUT[g.nums[0]];
+    var cut = (firstLay && !firstLay.parts) ? ((firstLay.x + firstLay.w - g.x) / g.w * 100) : 50;
+    html += '<div class="bmap-union" id="bmapUnion_' + esc(g.key) + '" data-nums="' + esc(g.nums.join(',')) + '" aria-hidden="true"' +
+      ' style="left:' + g.x + '%;top:' + g.y + '%;width:' + g.w + '%;height:' + g.h + '%;">' +
+      '<span class="bmap-union-div" style="left:' + (Math.round(cut * 100) / 100) + '%;"></span></div>';
   });
   html += '</div></div>';
   if (extras.length) {
@@ -4038,7 +4261,7 @@ function renderBlocksMapCard() {
   html += '<div class="bmap-legend">' +
     '<span><i></i>정상</span>' +
     '<span class="lg-blk"><i></i>차단 밸브 있음(개수 표시)</span>' +
-    '<span class="lg-hint">블록을 누르면 아래 목록에서 해당 블록을 바로 보여 줍니다. 지도가 좁게 보이면 좌우로 밀어 보세요.</span>' +
+    '<span class="lg-hint">블록을 누르면 아래 목록에서 해당 블록을 바로 보여 줍니다. 지도가 좁게 보이면 좌우로 밀거나 ＋로 확대해 보세요.</span>' +
     '</div></div>';
   return html;
 }
@@ -4068,6 +4291,8 @@ function flashScrollBlockRow(el) {
   } catch (e) {}
 }
 function focusBlockFromMap(blockId, num) {
+  /* 핀치 줌 직후의 손가락 뗌이 타일 클릭으로 이어지지 않게 잠깐 무시 */
+  if (__bmapPinch.at && (Date.now() - __bmapPinch.at) < 350) return false;
   var b = blockId ? blockById(blockId) : blockByNum(num);
   var name = b ? String(b.name) : (num !== null && num !== undefined ? (num + '블록') : '');
   var groups = blockedBlockGroups();
@@ -6703,6 +6928,8 @@ window.__app = {
   renderBlocks: renderBlocks, renderBlockMasterCard: renderBlockMasterCard,
   /* 블록 지도 */
   blockMapCells: blockMapCells, renderBlocksMapCard: renderBlocksMapCard, blockMapLayout: BMAP_LAYOUT, bmapTileFonts: bmapTileFonts,
+  bmapUnionGroups: BMAP_UNION_GROUPS, bmapUnionOf: bmapUnionOf, bmapPolyPoints: bmapPolyPoints,
+  bmapZoomStep: bmapZoomStep, bmapZoomReset: bmapZoomReset, bmapZoomSet: bmapZoomSet, bmapZoomValue: bmapZoomValue, bmapZoomLabel: bmapZoomLabel,
   findMapBlockRow: findMapBlockRow, flashScrollBlockRow: flashScrollBlockRow, focusBlockFromMap: focusBlockFromMap,
   /* 소화전 고장 */
   renderFaults: renderFaults, renderFaultCard: renderFaultCard, setFaultFilter: setFaultFilter, setFaultBlock: setFaultBlock,
