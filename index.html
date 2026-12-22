@@ -1135,12 +1135,13 @@
     body.gate-active nav.bottom-nav,
     body.gate-active #settingsDrawer { display: none !important; }
   }
-  /* PC(1280px 이상): 3분할 가운데 '블록 현황' 칼럼을 넓혀 지도 캔버스(최소 600px)가
-     카드 안 가로 스크롤 없이 한눈에 들어오게 한다. 좌·우 칼럼은 276px 로 균형 유지. */
+  /* PC(1280px 이상): 3분할 칼럼 비율을 좌(차단 현황) : 중(블록 현황/지도) : 우(소화전 고장) = 1 : 2 : 1 로
+     맞춘다. 가운데 지도는 카드 폭에 맞춰(--bz) 함께 줄고, 좌·우 칼럼은 비례해 넓어져
+     요약 카드('전체 개방 완료')와 필터·고장 카드가 여유롭게 들어간다. */
   @media (min-width: 1280px) {
     .header-inner { padding: 0 14px; }
     main, main#appMain { padding-left: 14px; padding-right: 14px; }
-    .desk-grid { grid-template-columns: minmax(0, 276px) minmax(0, 1fr) minmax(0, 276px); gap: 12px; }
+    .desk-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
     .desk-col { padding: 10px 10px 8px; }
     .desk-col-body { padding: 1px 2px 6px 1px; }
     .bmap-card { padding: 9px; }
