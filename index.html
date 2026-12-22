@@ -558,8 +558,10 @@
      Refinery Area 안내도 사진(1600×1085)의 블록 영역 (20,90)~(1560,1010)을 % 좌표 캔버스
      (.bmap-canvas, 가로:세로 = 1540:920)로 옮겨 각 블록을 실제 위치·크기 비율대로 배치한다.
      · 정상 블록은 번호만, 차단 밸브가 있는 블록은 붉은 강조 + 'N차단' 배지.
-     · 타일 글씨 크기는 타일 크기에 맞춰 렌더 시 --nfs / --bfs 로 정한다.
-     · 좁은 화면에서는 카드 안(.bmap-scroll)에서만 좌우 스크롤(캔버스 최소 폭 600px) → 페이지 가로 넘침 없음.
+     · 타일 글씨 크기는 타일 크기에 맞춰 렌더 시 --nfs / --bfs 로 정하고, 캔버스 실제 폭/600을 --bz 로 넣어
+       맞춤(100%)·확대·전체보기 어느 크기에서도 글씨·배지가 타일 비율대로 함께 줄고 는다.
+     · 맞춤(100%)에서는 캔버스가 카드 폭에 그대로 들어가 지도 전체가 가로 스크롤 없이 한눈에 보이고,
+       확대(125~300%)했을 때만 카드 안(.bmap-scroll)에서만 스크롤 → 페이지 가로 넘침 없음.
      · 지도에 없는 번호(28·37~40·46~50·56~62)는 캔버스 아래 '기타 블록'에 모은다. */
   .bmap-summary {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -612,13 +614,17 @@
   /* 확대 상태: 카드 안에서만 상하좌우 스크롤 · 위쪽 경계가 잘리지 않게 위 여백을 조금 둔다 */
   .bmap-scroll.zoomed { overflow: auto; max-height: 68vh; overscroll-behavior: contain; padding: 4px 2px 6px; -webkit-overflow-scrolling: touch; }
   .bmap-canvas {
-    position: relative; width: 100%; min-width: 600px; aspect-ratio: 1540 / 920;
+    position: relative; width: 100%; min-width: 0; aspect-ratio: 1540 / 920;
+    --bmap-r: clamp(3px, calc(5.5px * var(--bz, 1)), 8px);
     background: #eef2f7; border: 1px solid var(--border); border-radius: 10px;
     overflow: hidden;
   }
+  /* 타일 배치 평면: 캔버스 가장자리(둥근 모서리·1px 테두리)에 타일이 닿지 않도록 안쪽에 안전 여백을 둔다.
+     가로 0.9% · 세로 1.5% 는 1540:920 비율에서 같은 픽셀 여백이 된다. */
+  .bmap-plane { position: absolute; inset: 1.5% 0.9%; }
   .bmap-cell {
     position: absolute; display: block; padding: 0; margin: 0; box-sizing: border-box;
-    border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;
+    border: 1px solid #cbd5e1; border-radius: var(--bmap-r, 6px); background: #fff;
     color: var(--primary); font-family: inherit; cursor: pointer; overflow: hidden;
     touch-action: manipulation; line-height: 1;
     transition: transform 0.08s ease, background-color 0.12s ease;
@@ -641,19 +647,19 @@
   /* 23·24 / 33·34: 외곽선 하나로 이어진 한 덩어리 — 안쪽 경계는 은은한 점선만 둔다 */
   .bmap-union {
     position: absolute; box-sizing: border-box; pointer-events: none;
-    background: transparent; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: transparent; border: 1px solid #cbd5e1; border-radius: var(--bmap-r, 6px);
   }
   .bmap-union-div { position: absolute; top: 5px; bottom: 5px; width: 0; border-left: 1px dashed rgba(148,163,184,0.42); }
   .bmap-cell.member { border: none; border-radius: 0; background: #fff; box-shadow: none; }
-  .bmap-cell.member.m-left { border-radius: 6px 0 0 6px; }
-  .bmap-cell.member.m-right { border-radius: 0 6px 6px 0; }
+  .bmap-cell.member.m-left { border-radius: var(--bmap-r, 6px) 0 0 var(--bmap-r, 6px); }
+  .bmap-cell.member.m-right { border-radius: 0 var(--bmap-r, 6px) var(--bmap-r, 6px) 0; }
   .bmap-cell.member.blocked { background: var(--danger-soft); box-shadow: none; }
   .bmap-cell.member:active { transform: none; }
   .bmap-cell.member:focus-visible { outline-offset: -2px; }
   .bmap-in {
     position: absolute; transform: translate(-50%, -50%);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1px; max-width: 100%; pointer-events: none;
+    gap: calc(1px * var(--bz, 1)); max-width: 100%; pointer-events: none;
   }
   .bmap-num {
     font-size: calc(var(--nfs, 10.5px) * var(--bz, 1)); font-weight: 800; line-height: 1.02;
@@ -667,10 +673,10 @@
   .bmap-badge {
     display: block; max-width: 100%; font-size: calc(var(--bfs, 7.5px) * var(--bz, 1)); font-weight: 800; line-height: 1.12;
     color: #fff; background: var(--danger); border-radius: 999px;
-    padding: 0.5px 3px; white-space: nowrap; letter-spacing: -0.2px;
+    padding: 0.08em 0.4em; white-space: nowrap; letter-spacing: -0.03em;
   }
   /* 두 자리 차단 개수(10차단 이상)도 타일 안에 들어가게 축소 */
-  .bmap-badge.wide { padding: 0.5px 1.5px; letter-spacing: -0.4px; }
+  .bmap-badge.wide { padding: 0.08em 0.25em; letter-spacing: -0.05em; }
   /* 지도에 없는 번호 — 캔버스 아래 작은 타일 한 무리 */
   .bmap-extra { margin-top: 8px; }
   .bmap-extra-head {
@@ -740,11 +746,13 @@
   .bmap-full-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e6ebf2; border-top: 1px solid var(--border); }
   .bmap-full-rotator { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transform-origin: center center; }
   .bmap-full-scroll {
-    width: 100%; height: 100%; overflow: auto; display: flex;
+    width: 100%; height: 100%; overflow: auto;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y;
   }
+  /* 중앙 정렬은 flex margin:auto 대신 JS(bmapFullLayout)가 좌상단 여백 px로 계산한다.
+     → 내용이 스테이지보다 클 때(확대) 왼쪽이 음수로 밀려 잘리는 일이 없다. */
   .bmap-canvas.bmap-full-canvas {
-    flex: 0 0 auto; margin: auto; min-width: 0; width: 320px; height: 191px; max-width: none;
+    flex: 0 0 auto; margin: 0; min-width: 0; width: 320px; height: 191px; max-width: none;
     border-radius: 8px; box-shadow: 0 2px 10px rgba(16,24,40,0.12);
   }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
@@ -2731,6 +2739,7 @@ function render() {
     restorePageScroll(pageY);
     syncSettle();   /* 자동 동기화가 보류해 둔 최신 데이터가 있으면 지금 반영(입력 중이면 그대로 보류) */
     applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
+    bmapSyncInlineScale();    /* 카드 폭에 맞춘 지도 글씨 배율(--bz) */
     if (BMAP_FULL.open) bmapFullRefresh();   /* 전체보기가 열려 있으면 지도·집계도 최신으로 */
     return;
   }
@@ -2751,6 +2760,7 @@ function render() {
   restorePageScroll(pageY);
   syncSettle();
   applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
+  bmapSyncInlineScale();    /* 카드 폭에 맞춘 지도 글씨 배율(--bz) */
   if (BMAP_FULL.open) bmapFullRefresh();   /* 전체보기가 열려 있으면 지도·집계도 최신으로 */
 }
 /* ---------------- 신규 등록 카드로 이동 + 깜박임 (1회만) --------------
@@ -4160,15 +4170,32 @@ function bmapZoomSnap(z) {
   }
   return best;
 }
+function bmapCanvasScaleOf(canvas) {
+  var w = canvas ? Number(canvas.clientWidth) : 0;
+  if (!isFinite(w) || w <= 0) return 1;
+  return Math.max(0.3, Math.min(3, Math.round((w / 600) * 1000) / 1000));
+}
+function bmapSetCanvasScale(canvas, bz) {
+  if (!canvas || !canvas.style) return;
+  if (typeof canvas.style.setProperty === 'function') canvas.style.setProperty('--bz', String(bz));
+  else canvas.style['--bz'] = String(bz);
+}
+/* 인라인 지도: 지금 그려진 캔버스 실제 폭이 600px 기준 대비 몇 배인지 --bz 로 반영
+   (맞춤 100%에서는 카드 폭에 맞춰 작게, 확대·넓은 화면에서는 그만큼 크게 타일 글씨·배지가 따라간다) */
+function bmapSyncInlineScale() {
+  var canvas = document.getElementById('blockMapGrid');
+  if (canvas) bmapSetCanvasScale(canvas, bmapCanvasScaleOf(canvas));
+}
 function bmapApplyZoomDom(z) {
   z = bmapZoomValue();
   var scroll = document.getElementById('blockMapScroll');
   var canvas = document.getElementById('blockMapGrid');
   if (canvas && canvas.style) {
     canvas.style.width = (z * 100) + '%';
-    canvas.style.minWidth = Math.round(600 * z) + 'px';
-    if (typeof canvas.style.setProperty === 'function') canvas.style.setProperty('--bz', String(z));
-    else canvas.style['--bz'] = String(z);
+    /* 맞춤(100%)에서는 최소 폭 없음 → 카드 폭에 그대로 들어가 가로 스크롤이 생기지 않는다.
+       확대(125~300%)에서만 기존처럼 600px 기준 최소 폭을 두어 충분히 크게 보여 준다. */
+    canvas.style.minWidth = z > 1.001 ? (Math.round(600 * z) + 'px') : '0px';
+    bmapSetCanvasScale(canvas, bmapCanvasScaleOf(canvas));
   }
   if (scroll && scroll.classList) {
     if (z > 1.001) scroll.classList.add('zoomed'); else scroll.classList.remove('zoomed');
@@ -4329,7 +4356,8 @@ function bmapCanvasInnerHtml(cells, idPre, onClick, unionPre) {
       ' style="left:' + g.x + '%;top:' + g.y + '%;width:' + g.w + '%;height:' + g.h + '%;">' +
       '<span class="bmap-union-div" style="left:' + (Math.round(cut * 100) / 100) + '%;"></span></div>';
   });
-  return html;
+  /* 모든 타일·통합 외곽을 안쪽 평면(.bmap-plane)에 넣어 캔버스 가장자리·둥근 모서리에 닿지 않게 한다 */
+  return '<div class="bmap-plane">' + html + '</div>';
 }
 function renderBlocksMapCard() {
   var cells = blockMapCells();
@@ -4358,7 +4386,7 @@ function renderBlocksMapCard() {
     '</div>' +
     '<span class="bmap-zoom-hint" id="bmapZoomHint">' + (z > 1.001 ? '밀어서 이동 · ↺ 누르면 100%' : '＋로 확대 · 전체보기로 한눈에') + '</span>' +
     '</div>';
-  var cStyle = z > 1.001 ? ('width:' + (z * 100) + '%;min-width:' + Math.round(600 * z) + 'px;--bz:' + z + ';') : '';
+  var cStyle = z > 1.001 ? ('width:' + (z * 100) + '%;min-width:' + Math.round(600 * z) + 'px;') : '';
   html += '<div class="bmap-scroll' + (z > 1.001 ? ' zoomed' : '') + '" id="blockMapScroll"' +
     ' onwheel="bmapWheelZoom(event)"' +
     ' ontouchstart="bmapPinchStart(event); bmapEdgeGuardStart(event)" ontouchmove="bmapPinchMove(event); bmapEdgeGuardMove(event)"' +
@@ -4381,7 +4409,7 @@ function renderBlocksMapCard() {
   html += '<div class="bmap-legend">' +
     '<span><i></i>정상</span>' +
     '<span class="lg-blk"><i></i>차단 밸브 있음(개수 표시)</span>' +
-    '<span class="lg-hint">블록을 누르면 아래 목록에서 해당 블록을 바로 보여 줍니다. 지도가 좁게 보이면 좌우로 밀거나 ＋로 확대해 보세요.</span>' +
+    '<span class="lg-hint">블록을 누르면 아래 목록에서 해당 블록을 바로 보여 줍니다. 지도가 작게 보이면 ＋로 확대하거나 전체보기로 크게 보세요.</span>' +
     '</div></div>';
   return html;
 }
@@ -4514,9 +4542,12 @@ function bmapFullLayout(keepPos) {
   rotator.style.transform = 'translate(-50%, -50%)' + (mt.rot ? ' rotate(90deg)' : '');
   canvas.style.width = mt.cw + 'px';
   canvas.style.height = mt.ch + 'px';
+  /* 중앙 정렬을 flex margin:auto 에 맡기지 않고 좌상단 여백을 직접 계산한다.
+     내용이 스크롤 영역보다 크면 여백은 0(왼쪽/위가 0에서 시작해 스크롤 가능) — 음수로 밀려 잘리지 않는다. */
+  canvas.style.marginLeft = Math.max(0, Math.floor((Number(scroll.clientWidth) - mt.cw) / 2)) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((Number(scroll.clientHeight) - mt.ch) / 2)) + 'px';
   var bz = Math.round((mt.cw / 600) * 1000) / 1000;
-  if (canvas.style && typeof canvas.style.setProperty === 'function') canvas.style.setProperty('--bz', String(bz));
-  else if (canvas.style) canvas.style['--bz'] = String(bz);
+  bmapSetCanvasScale(canvas, bz);
   var zo = document.getElementById('bmapFullZoomOut');
   var zi = document.getElementById('bmapFullZoomIn');
   var zr = document.getElementById('bmapFullZoomReset');
@@ -4528,7 +4559,14 @@ function bmapFullLayout(keepPos) {
     if (zr.setAttribute) zr.setAttribute('aria-label', mt.z > 1.001 ? (Math.round(mt.z * 100) + '%, 탭하면 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤');
   }
   if (scroll) {
-    try { scroll.scrollLeft = prevL; scroll.scrollTop = prevT; } catch (e) {}
+    try {
+      /* 맞춤처럼 내용이 스크롤 영역 안에 다 들어가면 이전 스크롤 위치(스크롤Left)를 반드시 0으로 되돌려
+         왼쪽·위 타일이 가려지지 않게 한다. 확대 상태에서만 직전 위치를 유지한다. */
+      var fitsX = scroll.scrollWidth <= scroll.clientWidth + 1;
+      var fitsY = scroll.scrollHeight <= scroll.clientHeight + 1;
+      scroll.scrollLeft = fitsX ? 0 : prevL;
+      scroll.scrollTop = fitsY ? 0 : prevT;
+    } catch (e) {}
   }
   var rotBtn = document.getElementById('bmapFullRotate');
   if (rotBtn) {
@@ -7268,9 +7306,15 @@ function initBmapFull() {
     }
     if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function' && !window.__bmapResizeBound) {
       window.__bmapResizeBound = true;
-      window.addEventListener('resize', function () { if (BMAP_FULL.open) bmapFullLayout(true); });
+      window.addEventListener('resize', function () {
+        if (BMAP_FULL.open) bmapFullLayout(true);
+        bmapSyncInlineScale();
+      });
       window.addEventListener('orientationchange', function () {
-        setTimeout(function () { if (BMAP_FULL.open) bmapFullLayout(true); }, 150);
+        setTimeout(function () {
+          if (BMAP_FULL.open) bmapFullLayout(true);
+          bmapSyncInlineScale();
+        }, 150);
       });
     }
   } catch (e) {}
@@ -7357,6 +7401,7 @@ window.__app = {
   blockMapCells: blockMapCells, renderBlocksMapCard: renderBlocksMapCard, blockMapLayout: BMAP_LAYOUT, bmapTileFonts: bmapTileFonts,
   bmapUnionGroups: BMAP_UNION_GROUPS, bmapUnionOf: bmapUnionOf, bmapPolyPoints: bmapPolyPoints,
   bmapZoomStep: bmapZoomStep, bmapZoomReset: bmapZoomReset, bmapZoomSet: bmapZoomSet, bmapZoomValue: bmapZoomValue, bmapZoomLabel: bmapZoomLabel,
+  bmapSyncInlineScale: bmapSyncInlineScale, bmapCanvasScaleOf: bmapCanvasScaleOf,
   findMapBlockRow: findMapBlockRow, flashScrollBlockRow: flashScrollBlockRow, focusBlockFromMap: focusBlockFromMap,
   /* 블록 지도 전체보기(한눈에 · 가로 회전) · 스크롤 가장자리 가드 */
   BMAP_FULL: BMAP_FULL, bmapCanvasInnerHtml: bmapCanvasInnerHtml,
