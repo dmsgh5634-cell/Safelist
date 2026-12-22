@@ -575,7 +575,16 @@
   .bmap-stat.danger b { color: var(--danger); }
   .bmap-stat.danger span { color: #b91c1c; }
   .bmap-stat.zero b { color: var(--success); }
-  .bmap-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+  .bmap-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; row-gap: 5px; }
+  .bmap-tool-left { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .bmap-full-btn {
+    display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 9px;
+    border: 1px solid var(--border); border-radius: 9px; background: #fff; color: var(--primary);
+    font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap;
+    cursor: pointer; touch-action: manipulation; box-shadow: 0 1px 2px rgba(16,24,40,0.06);
+  }
+  .bmap-full-btn:active { transform: scale(0.96); }
+  .bmap-full-btn:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
   .bmap-zoombox {
     display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex-shrink: 0;
     background: #f1f5f9; border: 1px solid var(--border); border-radius: 9px;
@@ -594,12 +603,14 @@
   }
   .bmap-zoom-reset:hover { background: #e2e8f0; }
   .bmap-zoom-reset:active { transform: scale(0.95); }
-  .bmap-zoom-hint { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.3; }
+  .bmap-zoom-reset.is-reset { background: #fff; color: #b91c1c; box-shadow: 0 1px 2px rgba(16,24,40,0.08); }
+  .bmap-zoom-hint { flex: 1 1 100px; min-width: 0; text-align: right; font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.3; }
   .bmap-scroll {
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
-    margin: 0 -2px; padding: 0 2px 5px; overscroll-behavior-x: contain;
+    margin: 0 -2px; padding: 0 2px 5px; overscroll-behavior: contain; touch-action: pan-x pan-y;
   }
-  .bmap-scroll.zoomed { overflow: auto; max-height: 68vh; overscroll-behavior: contain; padding-bottom: 6px; }
+  /* 확대 상태: 카드 안에서만 상하좌우 스크롤 · 위쪽 경계가 잘리지 않게 위 여백을 조금 둔다 */
+  .bmap-scroll.zoomed { overflow: auto; max-height: 68vh; overscroll-behavior: contain; padding: 4px 2px 6px; -webkit-overflow-scrolling: touch; }
   .bmap-canvas {
     position: relative; width: 100%; min-width: 600px; aspect-ratio: 1540 / 920;
     background: #eef2f7; border: 1px solid var(--border); border-radius: 10px;
@@ -688,6 +699,54 @@
   }
   .bmap-legend .lg-blk i { background: var(--danger-soft); border-color: #f87171; }
   .bmap-legend .lg-hint { flex: 1 1 100%; }
+  /* ---------- 블록 지도 전체보기(한눈에 · 가로 회전) ---------- */
+  .bmap-full {
+    position: fixed; inset: 0; z-index: 85; display: none; flex-direction: column;
+    background: #eef2f7; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bmap-full.open { display: flex; }
+  body.bmap-full-open { overflow: hidden; }
+  .bmap-full-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px; flex-shrink: 0; }
+  .bmap-full-title { font-size: 14px; font-weight: 800; color: var(--primary); letter-spacing: -0.3px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bmap-full-range { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+  .bmap-full-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .bmap-full-rot-btn {
+    height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: #fff;
+    color: var(--primary); font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1;
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer;
+    touch-action: manipulation; box-shadow: 0 1px 2px rgba(16,24,40,0.06);
+  }
+  .bmap-full-rot-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .bmap-full-rot-btn:active { transform: scale(0.96); }
+  .bmap-full-rot-btn:focus-visible, .bmap-full-close:focus-visible { outline: 2px solid #b91c1c; outline-offset: 1px; }
+  .bmap-full-close {
+    width: 34px; height: 34px; padding: 0; border: none; border-radius: 9px; background: #e2e8f0;
+    color: #334155; font-family: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .bmap-full-close:active { transform: scale(0.96); }
+  .bmap-full-stats { display: flex; align-items: center; gap: 5px; padding: 0 10px 5px; flex-shrink: 0; overflow-x: auto; }
+  .bfs-chip {
+    display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap;
+    background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px;
+    font-size: 10px; font-weight: 700; color: #475569; line-height: 1.3;
+  }
+  .bfs-chip b { font-size: 12px; font-weight: 800; color: var(--primary); }
+  .bfs-chip.danger { background: var(--danger-soft); border-color: var(--danger-line); color: #b91c1c; }
+  .bfs-chip.danger b { color: var(--danger); }
+  .bfs-chip.zero b { color: var(--success); }
+  .bmap-full-tools { display: flex; align-items: center; gap: 8px; padding: 0 10px 6px; flex-shrink: 0; }
+  .bmap-full-hint { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bmap-full-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #e6ebf2; border-top: 1px solid var(--border); }
+  .bmap-full-rotator { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transform-origin: center center; }
+  .bmap-full-scroll {
+    width: 100%; height: 100%; overflow: auto; display: flex;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y;
+  }
+  .bmap-canvas.bmap-full-canvas {
+    flex: 0 0 auto; margin: auto; min-width: 0; width: 320px; height: 191px; max-width: none;
+    border-radius: 8px; box-shadow: 0 2px 10px rgba(16,24,40,0.12);
+  }
   .auth-pick { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .auth-who {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1364,6 +1423,33 @@
     <div class="row-2">
       <button class="btn" onclick="resolveConfirm(false)">취소</button>
       <button id="confirmOk" class="btn primary danger" onclick="resolveConfirm(true)">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 블록 지도 전체보기(한눈에 · 가로 회전) -->
+<div id="bmapFullModal" class="bmap-full" role="dialog" aria-modal="true" aria-label="블록 지도 전체보기" aria-hidden="true">
+  <div class="bmap-full-head">
+    <div class="bmap-full-title">🗺️ 블록 지도 <span class="bmap-full-range" id="bmapFullRange">1B/L ~ 67B/L</span></div>
+    <div class="bmap-full-actions">
+      <button type="button" id="bmapFullRotate" class="bmap-full-rot-btn" onclick="bmapFullToggleRot()" aria-label="지도를 90도 회전해 가로로 보기" aria-pressed="false" title="지도를 90° 회전해 화면을 넓게 쓰기">↻ 가로로 보기</button>
+      <button type="button" id="bmapFullClose" class="bmap-full-close" onclick="closeBmapFull()" aria-label="전체보기 닫기" title="닫기 (Esc)">✕</button>
+    </div>
+  </div>
+  <div class="bmap-full-stats" id="bmapFullSummary"></div>
+  <div class="bmap-full-tools">
+    <div class="bmap-zoombox" role="group" aria-label="전체보기 확대·축소">
+      <button type="button" id="bmapFullZoomOut" class="bmap-zoom-btn" onclick="bmapFullZoomStep(-1)" aria-label="지도 축소" title="축소" disabled>−</button>
+      <button type="button" id="bmapFullZoomReset" class="bmap-zoom-reset" onclick="bmapFullZoomReset()" title="지도 크기 맞춤" aria-label="지도 크기 맞춤">맞춤</button>
+      <button type="button" id="bmapFullZoomIn" class="bmap-zoom-btn" onclick="bmapFullZoomStep(1)" aria-label="지도 확대" title="확대">＋</button>
+    </div>
+    <span class="bmap-full-hint" id="bmapFullHint">블록을 누르면 해당 블록으로 이동</span>
+  </div>
+  <div class="bmap-full-stage" id="bmapFullStage">
+    <div class="bmap-full-rotator" id="bmapFullRotator">
+      <div class="bmap-full-scroll" id="bmapFullScroll">
+        <div class="bmap-canvas bmap-full-canvas" id="bmapFullGrid" role="group" aria-label="1B/L ~ 67B/L 블록 지도 전체보기"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -2645,6 +2731,7 @@ function render() {
     restorePageScroll(pageY);
     syncSettle();   /* 자동 동기화가 보류해 둔 최신 데이터가 있으면 지금 반영(입력 중이면 그대로 보류) */
     applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
+    if (BMAP_FULL.open) bmapFullRefresh();   /* 전체보기가 열려 있으면 지도·집계도 최신으로 */
     return;
   }
 
@@ -2664,6 +2751,7 @@ function render() {
   restorePageScroll(pageY);
   syncSettle();
   applyRevealHighlight();   /* 신규 등록 직후 대기 중인 카드로 이동·깜박임 (1회) */
+  if (BMAP_FULL.open) bmapFullRefresh();   /* 전체보기가 열려 있으면 지도·집계도 최신으로 */
 }
 /* ---------------- 신규 등록 카드로 이동 + 깜박임 (1회만) --------------
    · 신규 등록 직후에만 호출한다(수정 저장 시에는 호출하지 않아 과한 이동이 없다).
@@ -4091,8 +4179,16 @@ function bmapApplyZoomDom(z) {
   var zh = document.getElementById('bmapZoomHint');
   if (zo) zo.disabled = z <= 1.001;
   if (zi) zi.disabled = z >= BMAP_ZOOM_MAX - 0.001;
-  if (zr) zr.textContent = bmapZoomLabel(z);
-  if (zh) zh.textContent = z > 1.001 ? '지도 안을 좌우·위아래로 밀어 보세요' : '확대해서 자세히 볼 수 있어요';
+  if (zr) {
+    /* 확대 중에는 '↺ 200%'처럼 보여 주고, 탭 한 번에 100%(맞춤)로 되돌린다 */
+    zr.textContent = (z > 1.001 ? '↺ ' : '') + bmapZoomLabel(z);
+    if (zr.classList) zr.classList.toggle('is-reset', z > 1.001);
+    if (zr.setAttribute) {
+      zr.setAttribute('aria-label', z > 1.001 ? (Math.round(z * 100) + '%, 탭하면 지도 크기 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤');
+      zr.title = z > 1.001 ? (Math.round(z * 100) + '% → 탭하면 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤(100%)';
+    }
+  }
+  if (zh) zh.textContent = z > 1.001 ? '밀어서 이동 · ↺ 누르면 100%' : '＋로 확대 · 전체보기로 한눈에';
 }
 function bmapZoomSet(z, keepCenter) {
   var prev = bmapZoomValue();
@@ -4154,7 +4250,9 @@ function bmapPinchMove(e) {
   }
 }
 function bmapPinchEnd() { __bmapPinch.dist = 0; }
-function bmapTileHtml(c, part, primary) {
+function bmapTileHtml(c, part, primary, idPre, onClick) {
+  idPre = idPre || 'bmapCell_';
+  onClick = onClick || 'focusBlockFromMap';
   var label = String(part.label);
   var numStr = (c.num !== null && c.num !== undefined) ? String(c.num) : '';
   var isSplit = numStr !== '' && label !== numStr;
@@ -4174,32 +4272,64 @@ function bmapTileHtml(c, part, primary) {
       '<polygon points="' + bmapPolyPoints(part.poly) + '"></polygon></svg>'
     : '';
   return '<button type="button" class="' + cls + '"' +
-    ' id="bmapCell_' + esc(c.blockId || ('n' + (numStr || label))) + (isSplit ? '_' + esc(label) : '') + '"' +
+    ' id="' + idPre + esc(c.blockId || ('n' + (numStr || label))) + (isSplit ? '_' + esc(label) : '') + '"' +
     ' data-name="' + esc(c.name) + '" data-num="' + esc(numStr) + '"' +
     ' data-block-id="' + esc(c.blockId) + '" data-blocked="' + c.count + '"' +
     (isSplit ? ' data-part="' + esc(label) + '" data-primary="' + (primary ? '1' : '0') + '"' : '') +
     (uni ? ' data-union="' + esc(uni.group.key) + '"' : '') +
     ' style="' + style + '"' +
     ' aria-label="' + esc((isSplit ? label + ' (' + c.name + ')' : c.name) + (blocked ? ', ' + c.count + '개 차단' : ', 정상')) + '"' +
-    ' onclick="focusBlockFromMap(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
+    ' onclick="' + onClick + '(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
     svg +
     '<span class="bmap-in" style="left:' + ax + '%;top:' + ay + '%">' +
     '<span class="bmap-num">' + esc(label) + (isSplit ? '' : '<small>B/L</small>') + '</span>' +
     (badge ? '<span class="bmap-badge' + (c.count >= 10 ? ' wide' : '') + '">' + c.count + '차단</span>' : '') +
     '</span></button>';
 }
-function bmapExtraHtml(c) {
+function bmapExtraHtml(c, idPre, onClick) {
+  idPre = idPre || 'bmapCell_';
+  onClick = onClick || 'focusBlockFromMap';
   var label = (c.num !== null && c.num !== undefined) ? String(c.num) : String(c.name);
   var blocked = c.count > 0;
   return '<button type="button" class="bmap-cell bmap-xcell' + (blocked ? ' blocked' : '') + '"' +
-    ' id="bmapCell_' + esc(c.blockId || ('n' + label)) + '"' +
+    ' id="' + idPre + esc(c.blockId || ('n' + label)) + '"' +
     ' data-name="' + esc(c.name) + '" data-num="' + esc(c.num === null ? '' : c.num) + '"' +
     ' data-block-id="' + esc(c.blockId) + '" data-blocked="' + c.count + '"' +
     ' aria-label="' + esc(c.name + (blocked ? ', ' + c.count + '개 차단' : ', 정상')) + '"' +
-    ' onclick="focusBlockFromMap(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
+    ' onclick="' + onClick + '(' + jsa(c.blockId) + ', ' + (c.num === null ? 'null' : c.num) + ')">' +
     '<span class="bmap-num">' + esc(label) + '<small>B/L</small></span>' +
     (blocked ? '<span class="bmap-badge' + (c.count >= 10 ? ' wide' : '') + '">' + c.count + '차단</span>' : '') +
     '</button>';
+}
+/* 지도 캔버스 안쪽 HTML(타일 + 23·24 / 33·34 통합 외곽) — 인라인 카드와 전체보기가 같은 레이아웃을 쓴다 */
+function bmapCanvasInnerHtml(cells, idPre, onClick, unionPre) {
+  idPre = idPre || 'bmapCell_';
+  onClick = onClick || 'focusBlockFromMap';
+  unionPre = unionPre || 'bmapUnion_';
+  var html = '';
+  cells.forEach(function (c) {
+    var lay = (c.num !== null && c.num !== undefined) ? BMAP_LAYOUT[c.num] : null;
+    if (!lay) return;
+    if (lay.parts) {
+      lay.parts.forEach(function (p) { html += bmapTileHtml(c, p, !!p.primary, idPre, onClick); });
+    } else {
+      html += bmapTileHtml(c, { label: String(c.num), x: lay.x, y: lay.y, w: lay.w, h: lay.h, poly: lay.poly, ax: lay.ax, ay: lay.ay }, true, idPre, onClick);
+    }
+  });
+  /* 23·24 / 33·34: 기존 타일 위에 외곽선 하나만 덮어 이어진 한 덩어리로 보이게(클릭은 타일이 받음) */
+  var present = {};
+  cells.forEach(function (c) { if (c.num !== null && c.num !== undefined && BMAP_LAYOUT[c.num]) present[String(c.num)] = 1; });
+  BMAP_UNION_GROUPS.forEach(function (g) {
+    var okAll = true;
+    for (var i = 0; i < g.nums.length; i++) { if (!present[String(g.nums[i])]) okAll = false; }
+    if (!okAll) return;
+    var firstLay = BMAP_LAYOUT[g.nums[0]];
+    var cut = (firstLay && !firstLay.parts) ? ((firstLay.x + firstLay.w - g.x) / g.w * 100) : 50;
+    html += '<div class="bmap-union" id="' + unionPre + esc(g.key) + '" data-nums="' + esc(g.nums.join(',')) + '" aria-hidden="true"' +
+      ' style="left:' + g.x + '%;top:' + g.y + '%;width:' + g.w + '%;height:' + g.h + '%;">' +
+      '<span class="bmap-union-div" style="left:' + (Math.round(cut * 100) / 100) + '%;"></span></div>';
+  });
+  return html;
 }
 function renderBlocksMapCard() {
   var cells = blockMapCells();
@@ -4218,46 +4348,34 @@ function renderBlocksMapCard() {
     '<div class="bmap-stat' + (totalValves ? ' danger' : ' zero') + '"><b>' + totalValves + '</b><span>총 차단 밸브</span></div>' +
     '</div>';
   html += '<div class="bmap-toolbar">' +
-    '<div class="bmap-zoombox" role="group" aria-label="지도 확대·축소">' +
-      '<button type="button" id="bmapZoomOut" class="bmap-zoom-btn" onclick="bmapZoomStep(-1)" aria-label="지도 축소" title="축소"' + (z <= 1.001 ? ' disabled' : '') + '>−</button>' +
-      '<button type="button" id="bmapZoomReset" class="bmap-zoom-reset" onclick="bmapZoomReset()" title="지도 크기 맞춤(100%)" aria-label="지도 크기 맞춤">' + esc(zLabel) + '</button>' +
-      '<button type="button" id="bmapZoomIn" class="bmap-zoom-btn" onclick="bmapZoomStep(1)" aria-label="지도 확대" title="확대"' + (z >= BMAP_ZOOM_MAX - 0.001 ? ' disabled' : '') + '>＋</button>' +
+    '<div class="bmap-tool-left">' +
+      '<div class="bmap-zoombox" role="group" aria-label="지도 확대·축소">' +
+        '<button type="button" id="bmapZoomOut" class="bmap-zoom-btn" onclick="bmapZoomStep(-1)" aria-label="지도 축소" title="축소"' + (z <= 1.001 ? ' disabled' : '') + '>−</button>' +
+        '<button type="button" id="bmapZoomReset" class="bmap-zoom-reset' + (z > 1.001 ? ' is-reset' : '') + '" onclick="bmapZoomReset()" title="' + (z > 1.001 ? (Math.round(z * 100) + '% → 탭하면 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤(100%)') + '" aria-label="' + (z > 1.001 ? (Math.round(z * 100) + '%, 탭하면 지도 크기 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤') + '">' + esc((z > 1.001 ? '↺ ' : '') + zLabel) + '</button>' +
+        '<button type="button" id="bmapZoomIn" class="bmap-zoom-btn" onclick="bmapZoomStep(1)" aria-label="지도 확대" title="확대"' + (z >= BMAP_ZOOM_MAX - 0.001 ? ' disabled' : '') + '>＋</button>' +
+      '</div>' +
+      '<button type="button" id="bmapFullBtn" class="bmap-full-btn" onclick="openBmapFull()" aria-label="블록 지도 전체보기 열기" title="한눈에 보기 · 가로로 회전해서 크게 보기">⛶ 전체보기</button>' +
     '</div>' +
-    '<span class="bmap-zoom-hint" id="bmapZoomHint">' + (z > 1.001 ? '지도 안을 좌우·위아래로 밀어 보세요' : '확대해서 자세히 볼 수 있어요') + '</span>' +
+    '<span class="bmap-zoom-hint" id="bmapZoomHint">' + (z > 1.001 ? '밀어서 이동 · ↺ 누르면 100%' : '＋로 확대 · 전체보기로 한눈에') + '</span>' +
     '</div>';
   var cStyle = z > 1.001 ? ('width:' + (z * 100) + '%;min-width:' + Math.round(600 * z) + 'px;--bz:' + z + ';') : '';
   html += '<div class="bmap-scroll' + (z > 1.001 ? ' zoomed' : '') + '" id="blockMapScroll"' +
-    ' onwheel="bmapWheelZoom(event)" ontouchstart="bmapPinchStart(event)" ontouchmove="bmapPinchMove(event)" ontouchend="bmapPinchEnd(event)">' +
+    ' onwheel="bmapWheelZoom(event)"' +
+    ' ontouchstart="bmapPinchStart(event); bmapEdgeGuardStart(event)" ontouchmove="bmapPinchMove(event); bmapEdgeGuardMove(event)"' +
+    ' ontouchend="bmapPinchEnd(event); bmapEdgeGuardEnd(event)" ontouchcancel="bmapPinchEnd(event); bmapEdgeGuardEnd(event)">' +
     '<div class="bmap-canvas" id="blockMapGrid" role="group" aria-label="1B/L ~ 67B/L 블록 지도"' +
-    (cStyle ? ' style="' + cStyle + '"' : '') + '>';
+    (cStyle ? ' style="' + cStyle + '"' : '') + '>' +
+    bmapCanvasInnerHtml(cells, 'bmapCell_', 'focusBlockFromMap', 'bmapUnion_') +
+    '</div></div>';
   var extras = [];
   cells.forEach(function (c) {
     var lay = (c.num !== null && c.num !== undefined) ? BMAP_LAYOUT[c.num] : null;
-    if (!lay) { extras.push(c); return; }
-    if (lay.parts) {
-      lay.parts.forEach(function (p) { html += bmapTileHtml(c, p, !!p.primary); });
-    } else {
-      html += bmapTileHtml(c, { label: String(c.num), x: lay.x, y: lay.y, w: lay.w, h: lay.h, poly: lay.poly, ax: lay.ax, ay: lay.ay }, true);
-    }
+    if (!lay) extras.push(c);
   });
-  /* 23·24 / 33·34: 기존 타일 위에 외곽선 하나만 덮어 이어진 한 덩어리로 보이게(클릭은 타일이 받음) */
-  var present = {};
-  cells.forEach(function (c) { if (c.num !== null && c.num !== undefined) present[String(c.num)] = 1; });
-  BMAP_UNION_GROUPS.forEach(function (g) {
-    var okAll = true;
-    for (var i = 0; i < g.nums.length; i++) { if (!present[String(g.nums[i])]) okAll = false; }
-    if (!okAll) return;
-    var firstLay = BMAP_LAYOUT[g.nums[0]];
-    var cut = (firstLay && !firstLay.parts) ? ((firstLay.x + firstLay.w - g.x) / g.w * 100) : 50;
-    html += '<div class="bmap-union" id="bmapUnion_' + esc(g.key) + '" data-nums="' + esc(g.nums.join(',')) + '" aria-hidden="true"' +
-      ' style="left:' + g.x + '%;top:' + g.y + '%;width:' + g.w + '%;height:' + g.h + '%;">' +
-      '<span class="bmap-union-div" style="left:' + (Math.round(cut * 100) / 100) + '%;"></span></div>';
-  });
-  html += '</div></div>';
   if (extras.length) {
     html += '<div class="bmap-extra" id="blockMapExtra"><div class="bmap-extra-head">기타 블록 <span>지도에 없는 번호</span></div>' +
       '<div class="bmap-extra-grid" id="blockMapExtraGrid">';
-    extras.forEach(function (c) { html += bmapExtraHtml(c); });
+    extras.forEach(function (c) { html += bmapExtraHtml(c, 'bmapCell_', 'focusBlockFromMap'); });
     html += '</div></div>';
   }
   html += '<div class="bmap-legend">' +
@@ -4321,6 +4439,251 @@ function focusBlockFromMap(blockId, num) {
   render();
   flashScrollBlockRow(findMapBlockRow('blockMasterList', b.name));
   return true;
+}
+
+/* ---------------- 8-1b. 블록 지도 전체보기(한눈에 · 90° 회전) ----------------
+   · 인라인 지도 도구줄의 '⛶ 전체보기' → 화면을 덮는 오버레이에서 1540:920 지도를 화면에 맞춤.
+   · '↻ 가로로 보기'로 지도를 90° 회전하면 세로로 든 아이폰에서도 화면의 긴 변(세로 높이)을
+     그대로 써서 훨씬 크게 한눈에 볼 수 있다(스테이지 크기에 맞춰 회전컨테이너·캔버스 픽셀을 계산).
+   · − / 맞춤 / ＋ 확대·축소(100~300%), 핀치·Ctrl+휠 확대, 블록 탭 → 전체보기 닫고 해당 블록으로 이동.
+   · 내부 스크롤은 overscroll-behavior: contain + 터치 가장자리 가드로 페이지/당겨서 새로고침에 새지 않는다.
+   · 운영 DB 쓰기 없음(읽기 전용 렌더). */
+var BMAP_FULL = {
+  open: false, zoom: 1, rot: false,
+  pinch: { dist: 0 }, wheelAt: 0, lastFocus: null, bound: false
+};
+function bmapFullZoomValue() {
+  var z = Number(BMAP_FULL.zoom);
+  if (!isFinite(z) || z < BMAP_ZOOM_MIN) z = BMAP_ZOOM_MIN;
+  if (z > BMAP_ZOOM_MAX) z = BMAP_ZOOM_MAX;
+  return z;
+}
+function bmapFullMetrics() {
+  var stage = document.getElementById('bmapFullStage');
+  if (!stage) return null;
+  var sw = Math.max(0, Math.round(Number(stage.clientWidth) || 0));
+  var sh = Math.max(0, Math.round(Number(stage.clientHeight) || 0));
+  var rot = !!BMAP_FULL.rot;
+  var W = rot ? sh : sw, H = rot ? sw : sh;
+  var pad = 8;
+  var availW = Math.max(80, W - pad * 2), availH = Math.max(80, H - pad * 2);
+  var fitW = Math.min(availW, availH * 1540 / 920);
+  var fitH = fitW * 920 / 1540;
+  var z = bmapFullZoomValue();
+  var cw = Math.round(fitW * z * 10) / 10, ch = Math.round(fitH * z * 10) / 10;
+  return { sw: sw, sh: sh, W: W, H: H, rot: rot, pad: pad, fitW: fitW, fitH: fitH, z: z, cw: cw, ch: ch };
+}
+function bmapFullSummaryHtml(cells) {
+  var blockedCells = cells.filter(function (c) { return c.count > 0; });
+  var totalValves = cells.reduce(function (s, c) { return s + c.count; }, 0);
+  return '<span class="bfs-chip"><b>' + cells.length + '</b> 전체 블록</span>' +
+    '<span class="bfs-chip' + (blockedCells.length ? ' danger' : ' zero') + '"><b>' + blockedCells.length + '</b> 차단 블록</span>' +
+    '<span class="bfs-chip' + (totalValves ? ' danger' : ' zero') + '"><b>' + totalValves + '</b> 차단 밸브</span>';
+}
+function bmapFullRender(opts) {
+  if (!BMAP_FULL.open) return;
+  var cells = blockMapCells();
+  var firstNum = cells.length ? cells[0].num : null;
+  var lastNum = cells.length ? cells[cells.length - 1].num : null;
+  var range = (firstNum !== null && lastNum !== null) ? (firstNum + 'B/L ~ ' + lastNum + 'B/L') : '블록';
+  var rangeEl = document.getElementById('bmapFullRange');
+  if (rangeEl) rangeEl.textContent = range;
+  var sum = document.getElementById('bmapFullSummary');
+  if (sum) sum.innerHTML = bmapFullSummaryHtml(cells);
+  var canvas = document.getElementById('bmapFullGrid');
+  if (canvas) canvas.innerHTML = bmapCanvasInnerHtml(cells, 'bmapFullCell_', 'bmapFullPick', 'bmapFullUnion_');
+  bmapFullLayout(!!(opts && opts.keepPos));
+}
+/* 자동 동기화 등으로 다시 그릴 때 전체보기 내용도 최신으로 맞춘다(배율·회전·스크롤 유지) */
+function bmapFullRefresh() {
+  if (!BMAP_FULL.open) return;
+  bmapFullRender({ keepPos: true });
+}
+function bmapFullLayout(keepPos) {
+  if (!BMAP_FULL.open) return;
+  var mt = bmapFullMetrics();
+  if (!mt) return;
+  var rotator = document.getElementById('bmapFullRotator');
+  var scroll = document.getElementById('bmapFullScroll');
+  var canvas = document.getElementById('bmapFullGrid');
+  if (!rotator || !scroll || !canvas) return;
+  var prevL = keepPos ? (Number(scroll.scrollLeft) || 0) : 0;
+  var prevT = keepPos ? (Number(scroll.scrollTop) || 0) : 0;
+  rotator.style.width = (mt.rot ? mt.sh : mt.sw) + 'px';
+  rotator.style.height = (mt.rot ? mt.sw : mt.sh) + 'px';
+  rotator.style.transform = 'translate(-50%, -50%)' + (mt.rot ? ' rotate(90deg)' : '');
+  canvas.style.width = mt.cw + 'px';
+  canvas.style.height = mt.ch + 'px';
+  var bz = Math.round((mt.cw / 600) * 1000) / 1000;
+  if (canvas.style && typeof canvas.style.setProperty === 'function') canvas.style.setProperty('--bz', String(bz));
+  else if (canvas.style) canvas.style['--bz'] = String(bz);
+  var zo = document.getElementById('bmapFullZoomOut');
+  var zi = document.getElementById('bmapFullZoomIn');
+  var zr = document.getElementById('bmapFullZoomReset');
+  if (zo) zo.disabled = mt.z <= 1.001;
+  if (zi) zi.disabled = mt.z >= BMAP_ZOOM_MAX - 0.001;
+  if (zr) {
+    zr.textContent = (mt.z > 1.001 ? '↺ ' : '') + bmapZoomLabel(mt.z);
+    if (zr.classList) zr.classList.toggle('is-reset', mt.z > 1.001);
+    if (zr.setAttribute) zr.setAttribute('aria-label', mt.z > 1.001 ? (Math.round(mt.z * 100) + '%, 탭하면 맞춤(100%)으로 되돌리기') : '지도 크기 맞춤');
+  }
+  if (scroll) {
+    try { scroll.scrollLeft = prevL; scroll.scrollTop = prevT; } catch (e) {}
+  }
+  var rotBtn = document.getElementById('bmapFullRotate');
+  if (rotBtn) {
+    rotBtn.textContent = mt.rot ? '↺ 세로로 보기' : '↻ 가로로 보기';
+    if (rotBtn.classList) rotBtn.classList.toggle('on', mt.rot);
+    if (rotBtn.setAttribute) {
+      rotBtn.setAttribute('aria-label', mt.rot ? '지도를 세로 방향으로 되돌리기' : '지도를 90도 회전해 가로로 보기');
+      rotBtn.setAttribute('aria-pressed', mt.rot ? 'true' : 'false');
+    }
+  }
+  var hint = document.getElementById('bmapFullHint');
+  if (hint) hint.textContent = mt.z > 1.001 ? '밀어서 이동 · ↺ 누르면 맞춤' : (mt.rot ? '가로로 크게 보기 · 블록을 누르면 이동' : '블록을 누르면 해당 블록으로 이동');
+}
+function openBmapFull() {
+  if (BMAP_FULL.open) return;
+  if (__bmapPinch.at && (Date.now() - __bmapPinch.at) < 350) return;
+  var modal = document.getElementById('bmapFullModal');
+  if (!modal) return;
+  BMAP_FULL.open = true;
+  BMAP_FULL.zoom = 1;
+  BMAP_FULL.rot = false;
+  try { BMAP_FULL.lastFocus = document.activeElement; } catch (e) {}
+  modal.classList.add('open');
+  if (modal.setAttribute) modal.setAttribute('aria-hidden', 'false');
+  try { if (document.body && document.body.classList) document.body.classList.add('bmap-full-open'); } catch (e) {}
+  bmapFullRender();
+  try { var cb = document.getElementById('bmapFullClose'); if (cb && typeof cb.focus === 'function') cb.focus({ preventScroll: true }); } catch (e) {}
+}
+function closeBmapFull() {
+  if (!BMAP_FULL.open) return;
+  BMAP_FULL.open = false;
+  var modal = document.getElementById('bmapFullModal');
+  if (modal) {
+    modal.classList.remove('open');
+    if (modal.setAttribute) modal.setAttribute('aria-hidden', 'true');
+  }
+  try { if (document.body && document.body.classList) document.body.classList.remove('bmap-full-open'); } catch (e) {}
+  try { if (BMAP_FULL.lastFocus && typeof BMAP_FULL.lastFocus.focus === 'function') BMAP_FULL.lastFocus.focus({ preventScroll: true }); } catch (e) {}
+  BMAP_FULL.lastFocus = null;
+  try { __bmapPinch.at = 0; } catch (e) {}
+}
+function bmapFullPick(blockId, num) {
+  if (__bmapPinch.at && (Date.now() - __bmapPinch.at) < 350) return false;
+  closeBmapFull();
+  return focusBlockFromMap(blockId, num);
+}
+function bmapFullZoomSet(z, keepCenter) {
+  if (!BMAP_FULL.open) return;
+  var prev = bmapFullZoomValue();
+  z = bmapZoomSnap(z);
+  if (z === prev) return;
+  var scroll = document.getElementById('bmapFullScroll');
+  var sx = 0.5, sy = 0.5;
+  if (scroll && keepCenter !== false) {
+    if (scroll.scrollWidth > 0) sx = (scroll.scrollLeft + scroll.clientWidth / 2) / scroll.scrollWidth;
+    if (scroll.scrollHeight > 0) sy = (scroll.scrollTop + scroll.clientHeight / 2) / scroll.scrollHeight;
+  }
+  BMAP_FULL.zoom = z;
+  bmapFullLayout(false);
+  if (scroll && keepCenter !== false) {
+    try {
+      if (scroll.scrollWidth > scroll.clientWidth) scroll.scrollLeft = Math.max(0, Math.round(sx * scroll.scrollWidth - scroll.clientWidth / 2));
+      if (scroll.scrollHeight > scroll.clientHeight) scroll.scrollTop = Math.max(0, Math.round(sy * scroll.scrollHeight - scroll.clientHeight / 2));
+    } catch (e) {}
+  }
+}
+function bmapFullZoomStep(dir) {
+  var z = bmapZoomSnap(bmapFullZoomValue());
+  var idx = 0;
+  for (var i = 0; i < BMAP_ZOOM_STEPS.length; i++) { if (Math.abs(BMAP_ZOOM_STEPS[i] - z) < 0.001) { idx = i; break; } }
+  idx = Math.max(0, Math.min(BMAP_ZOOM_STEPS.length - 1, idx + (dir > 0 ? 1 : -1)));
+  bmapFullZoomSet(BMAP_ZOOM_STEPS[idx]);
+}
+function bmapFullZoomReset() { bmapFullZoomSet(1, false); }
+function bmapFullToggleRot() {
+  if (!BMAP_FULL.open) return;
+  BMAP_FULL.rot = !BMAP_FULL.rot;
+  bmapFullLayout(false);
+}
+function bmapFullWheelZoom(e) {
+  if (!e || !e.ctrlKey) return;
+  if (e.preventDefault) e.preventDefault();
+  var now = Date.now();
+  if (now - BMAP_FULL.wheelAt < 120) return;
+  BMAP_FULL.wheelAt = now;
+  var dy = Number(e.deltaY || 0);
+  if (dy) bmapFullZoomStep(dy < 0 ? 1 : -1);
+}
+function bmapFullPinchStart(e) {
+  if (!e || !e.touches || e.touches.length !== 2) return;
+  BMAP_FULL.pinch.dist = bmapTouchDist(e);
+}
+function bmapFullPinchMove(e) {
+  if (!e || !e.touches || e.touches.length !== 2) return;
+  var d = bmapTouchDist(e);
+  if (!d || !BMAP_FULL.pinch.dist) { BMAP_FULL.pinch.dist = d; return; }
+  var ratio = d / BMAP_FULL.pinch.dist;
+  if (ratio > 1.18 || ratio < 0.85) {
+    if (e.preventDefault) e.preventDefault();
+    bmapFullZoomStep(ratio > 1 ? 1 : -1);
+    BMAP_FULL.pinch.dist = d;
+    __bmapPinch.at = Date.now();
+  }
+}
+function bmapFullPinchEnd() { BMAP_FULL.pinch.dist = 0; }
+
+/* ---------------- 8-1c. 지도 스크롤 가장자리 터치 가드 ----------------
+   · 확대한 인라인 지도(#blockMapScroll.zoomed)와 전체보기(#bmapFullScroll) 안에서 스크롤이
+     가장자리(맨 위 등)에 닿은 채로 더 당겨도, 그 터치가 페이지 스크롤·바운스·iOS 네이티브
+     당겨서 새로고침으로 새지 않도록 그 터치에만 preventDefault()를 적용한다.
+   · 지도 바깥(일반 페이지) 터치는 건드리지 않는다. 앱 자체 PTR(ptrTouchStart)도 지도·전체보기
+     안에서 시작한 터치는 따로 무시한다(ptrInMapArea).
+   · 전체보기가 90° 회전(rotate(90deg)) 상태면 손가락 이동을 스크롤 축에 맞게 돌려서 판단한다. */
+var __bmapGuard = { sx: 0, sy: 0, active: false };
+function bmapEdgeGuardStart(e) {
+  if (!e || !e.touches || e.touches.length !== 1) { __bmapGuard.active = false; return; }
+  var t = e.touches[0];
+  __bmapGuard.sx = Number(t.clientX) || 0;
+  __bmapGuard.sy = Number(t.clientY) || 0;
+  __bmapGuard.active = true;
+}
+function bmapEdgeGuardEnd() { __bmapGuard.active = false; }
+function bmapEdgeGuardMove(e) {
+  var cur = e && e.currentTarget;
+  if (!cur) return;
+  var isFull = cur.id === 'bmapFullScroll' || cur.id === 'bmapFullModal' || (cur.closest && cur.closest('#bmapFullModal'));
+  var sc = isFull ? document.getElementById('bmapFullScroll') : cur;
+  if (!sc || !sc.classList) return;
+  if (!e.touches || e.touches.length !== 1) return;
+  var zoomed = sc.classList.contains('zoomed');
+  if (!isFull && !zoomed) {
+    /* 맞춤(100%) 인라인 지도: 가로 스크롤 가장자리에서만 막고 세로 스와이프는 페이지에 그대로 넘긴다 */
+  }
+  var t = e.touches[0];
+  var dx = (Number(t.clientX) || 0) - __bmapGuard.sx;
+  var dy = (Number(t.clientY) || 0) - __bmapGuard.sy;
+  var rot = isFull && !!BMAP_FULL.rot;
+  var ldx = rot ? dy : dx;   /* 회전(90°): 스크롤 가로축 = 화면 세로축 */
+  var ldy = rot ? -dx : dy;  /* 회전(90°): 스크롤 세로축 = 화면 가로축(왼쪽) */
+  var maxL = Math.max(0, sc.scrollWidth - sc.clientWidth);
+  var maxT = Math.max(0, sc.scrollHeight - sc.clientHeight);
+  var out = false;
+  if (isFull || zoomed) {
+    /* 지도 스크롤 영역: 가장자리에서 바깥으로 더 미는 터치는 스크롤이 아직 없어도(맞춤) 막는다.
+       (특히 회전한 전체보기에서 화면 아래로 당김 = 스크롤 가로축 왼쪽 가장자리) */
+    if (sc.scrollLeft <= 0.5 && ldx > 0) out = true;
+    if (maxL > 0.5 && sc.scrollLeft >= maxL - 0.5 && ldx < 0) out = true;
+    if (sc.scrollTop <= 0.5 && ldy > 0) out = true;
+    if (maxT > 0.5 && sc.scrollTop >= maxT - 0.5 && ldy < 0) out = true;
+  } else if (maxL > 0.5 && ((sc.scrollLeft <= 0.5 && ldx > 0) || (sc.scrollLeft >= maxL - 0.5 && ldx < 0))) {
+    out = true;   /* 맞춤(100%) 인라인 지도: 가로 스크롤 가장자리만 막는다 */
+  }
+  if (out) {
+    if (e.cancelable !== false && typeof e.preventDefault === 'function') e.preventDefault();
+  }
 }
 
 /* 🗂️ 블록 · 밸브 목록 관리 — 기본 접힘. 블록 추가·밸브 추가/삭제 기능은 그대로 유지 */
@@ -6296,9 +6659,22 @@ var PTR = {
   MAX: 96,         /* 인디케이터가 따라 내려오는 최대 거리 */
   DAMP: 0.6,       /* 손가락 이동량 대비 이동 비율 */
   startY: 0, dist: 0,
-  pulling: false, active: false, refreshing: false, enabled: false
+  pulling: false, active: false, refreshing: false, enabled: false, inMap: false
 };
-var PTR_MODALS = ['lockGate', 'authModal', 'shModal', 'fxModal', 'workerModal', 'qrModal', 'confirmModal'];
+var PTR_MODALS = ['lockGate', 'authModal', 'shModal', 'fxModal', 'workerModal', 'qrModal', 'confirmModal', 'bmapFullModal'];
+/* 블록 지도(확대 스크롤 영역)와 전체보기 안에서 시작한 터치는 앱 자체 당겨서 새로고침(PTR)을 무시한다.
+   지도 안을 위로 밀어 위쪽 블록을 보려는데 PTR 이 대신 발동하던 문제 방지. */
+function ptrInMapArea(e) {
+  var el = e && e.target;
+  while (el && el !== document) {
+    try {
+      if (el.id === 'blockMapScroll' || el.id === 'bmapFullModal' || el.id === 'bmapFullScroll' ||
+          (el.classList && el.classList.contains('bmap-scroll'))) return true;
+    } catch (err) {}
+    el = el.parentNode;
+  }
+  return false;
+}
 
 /* iOS 감지: iPhone/iPad/iPod UA + iPadOS 13+ (MacIntel + 멀티터치) */
 function isIOSDevice() {
@@ -6363,6 +6739,13 @@ function ptrReset() {
 }
 function ptrTouchStart(e) {
   if (!PTR.enabled || PTR.refreshing) return;
+  if (ptrInMapArea(e)) {
+    PTR.inMap = true;
+    PTR.pulling = false; PTR.active = false; PTR.dist = 0;
+    if (!PTR.refreshing) ptrHide();
+    return;
+  }
+  PTR.inMap = false;
   if (anyModalOpen()) return;
   if (pageScrollY() > 0) return;
   var t = (e && e.touches && e.touches[0]) || null;
@@ -6373,7 +6756,7 @@ function ptrTouchStart(e) {
   PTR.active = false;
 }
 function ptrTouchMove(e) {
-  if (!PTR.enabled || !PTR.pulling || PTR.refreshing) return;
+  if (!PTR.enabled || !PTR.pulling || PTR.refreshing || PTR.inMap) return;
   var t = (e && e.touches && e.touches[0]) || null;
   if (!t) return;
   var raw = (Number(t.clientY) || 0) - PTR.startY;
@@ -6384,6 +6767,7 @@ function ptrTouchMove(e) {
   ptrPaint();
 }
 function ptrTouchEnd() {
+  if (PTR.inMap) { PTR.inMap = false; return; }
   if (!PTR.enabled || !PTR.pulling) return;
   PTR.pulling = false;
   if (!PTR.active) { ptrReset(); return; }
@@ -6851,11 +7235,52 @@ function initFromUrl() {
     else if (DEFAULT_CFG.url && DEFAULT_CFG.key) state.cfg = { url: DEFAULT_CFG.url, key: DEFAULT_CFG.key };
   } catch (e) {}
 }
+/* 블록 지도 전체보기 바인딩: 전체보기 내부 스크롤 터치 가드(비수동 touchmove) · 핀치 · 휠 · Esc 닫기 · 창 크기 변경 */
+function initBmapFull() {
+  try {
+    var scroll = document.getElementById('bmapFullScroll');
+    var modal = document.getElementById('bmapFullModal');
+    if (modal && !modal.__bmapBound) {
+      modal.__bmapBound = true;
+      modal.addEventListener('touchstart', bmapEdgeGuardStart, { passive: true });
+      modal.addEventListener('touchmove', bmapEdgeGuardMove, { passive: false });
+      modal.addEventListener('touchend', bmapEdgeGuardEnd, { passive: true });
+      modal.addEventListener('touchcancel', bmapEdgeGuardEnd, { passive: true });
+      modal.addEventListener('wheel', bmapFullWheelZoom, { passive: false });
+    }
+    if (scroll && !scroll.__bmapBound) {
+      scroll.__bmapBound = true;
+      scroll.addEventListener('touchstart', bmapFullPinchStart, { passive: true });
+      scroll.addEventListener('touchmove', bmapFullPinchMove, { passive: false });
+      scroll.addEventListener('touchend', bmapFullPinchEnd, { passive: true });
+      scroll.addEventListener('touchcancel', bmapFullPinchEnd, { passive: true });
+    }
+    if (typeof document !== 'undefined' && !window.__bmapKeyBound) {
+      window.__bmapKeyBound = true;
+      document.addEventListener('keydown', function (e) {
+        if (!BMAP_FULL.open) return;
+        var k = e && e.key;
+        if (k === 'Escape' || k === 'Esc') {
+          if (e.preventDefault) e.preventDefault();
+          closeBmapFull();
+        }
+      });
+    }
+    if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function' && !window.__bmapResizeBound) {
+      window.__bmapResizeBound = true;
+      window.addEventListener('resize', function () { if (BMAP_FULL.open) bmapFullLayout(true); });
+      window.addEventListener('orientationchange', function () {
+        setTimeout(function () { if (BMAP_FULL.open) bmapFullLayout(true); }, 150);
+      });
+    }
+  } catch (e) {}
+}
 function boot() {
   restoreWorker();
   restoreViewOnly();
   initFromUrl();
   initPullToRefresh();   /* iOS 에서만 당겨서 새로고침 활성화 */
+  initBmapFull();        /* 블록 지도 전체보기(한눈에 보기) 터치 가드·핀치·Esc */
   initViewportMode();    /* 1024px 경계에서 모바일 5탭 ↔ 데스크탑 3분할 전환 */
   initAutoSync();        /* 5초 폴링 · 탭 복귀/포커스 즉시 동기화 리스너 */
   paintNav();
@@ -6933,6 +7358,15 @@ window.__app = {
   bmapUnionGroups: BMAP_UNION_GROUPS, bmapUnionOf: bmapUnionOf, bmapPolyPoints: bmapPolyPoints,
   bmapZoomStep: bmapZoomStep, bmapZoomReset: bmapZoomReset, bmapZoomSet: bmapZoomSet, bmapZoomValue: bmapZoomValue, bmapZoomLabel: bmapZoomLabel,
   findMapBlockRow: findMapBlockRow, flashScrollBlockRow: flashScrollBlockRow, focusBlockFromMap: focusBlockFromMap,
+  /* 블록 지도 전체보기(한눈에 · 가로 회전) · 스크롤 가장자리 가드 */
+  BMAP_FULL: BMAP_FULL, bmapCanvasInnerHtml: bmapCanvasInnerHtml,
+  openBmapFull: openBmapFull, closeBmapFull: closeBmapFull, bmapFullPick: bmapFullPick,
+  bmapFullRender: bmapFullRender, bmapFullRefresh: bmapFullRefresh, bmapFullLayout: bmapFullLayout, bmapFullMetrics: bmapFullMetrics,
+  bmapFullZoomSet: bmapFullZoomSet, bmapFullZoomStep: bmapFullZoomStep, bmapFullZoomReset: bmapFullZoomReset,
+  bmapFullToggleRot: bmapFullToggleRot, bmapFullWheelZoom: bmapFullWheelZoom,
+  bmapFullPinchStart: bmapFullPinchStart, bmapFullPinchMove: bmapFullPinchMove, bmapFullPinchEnd: bmapFullPinchEnd,
+  bmapEdgeGuardStart: bmapEdgeGuardStart, bmapEdgeGuardMove: bmapEdgeGuardMove, bmapEdgeGuardEnd: bmapEdgeGuardEnd,
+  initBmapFull: initBmapFull,
   /* 소화전 고장 */
   renderFaults: renderFaults, renderFaultCard: renderFaultCard, setFaultFilter: setFaultFilter, setFaultBlock: setFaultBlock,
   toggleFaultOverdue: toggleFaultOverdue, FAULT_LONG_DAYS: FAULT_LONG_DAYS, FAULT_LONG_MS: FAULT_LONG_MS,
@@ -6978,7 +7412,8 @@ window.__app = {
   /* 당겨서 새로고침 (iOS 전용) */
   PTR: PTR, isIOSDevice: isIOSDevice, isStandaloneApp: isStandaloneApp, anyModalOpen: anyModalOpen,
   pageScrollY: pageScrollY, ptrTouchStart: ptrTouchStart, ptrTouchMove: ptrTouchMove, ptrTouchEnd: ptrTouchEnd,
-  ptrRefresh: ptrRefresh, ptrReset: ptrReset, initPullToRefresh: initPullToRefresh, ptrPaint: ptrPaint
+  ptrRefresh: ptrRefresh, ptrReset: ptrReset, initPullToRefresh: initPullToRefresh, ptrPaint: ptrPaint,
+  ptrInMapArea: ptrInMapArea
 };
 
 document.addEventListener('DOMContentLoaded', boot);
